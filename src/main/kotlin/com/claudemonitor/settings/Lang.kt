@@ -4,7 +4,8 @@ import com.claudemonitor.model.TokenUsageData
 
 enum class Language(val displayName: String) {
     EN("English"),
-    UK("Українська");
+    UK("Українська"),
+    DE("Deutsch");
     override fun toString() = displayName
 }
 
@@ -15,21 +16,58 @@ object S {
     fun resetsIn(hours: Long, minutes: Long): String = when (l) {
         Language.EN -> if (hours > 0) "Resets in ${hours}h ${minutes}m" else "Resets in ${minutes}m"
         Language.UK -> if (hours > 0) "Скидання через ${hours}г ${minutes}хв" else "Скидання через ${minutes}хв"
+        Language.DE -> if (hours > 0) "Setzt zurück in ${hours}h ${minutes}m" else "Setzt zurück in ${minutes}m"
     }
-    val soon: String get() = when (l) { Language.EN -> "soon"; Language.UK -> "незабаром" }
+    val soon: String get() = when (l) { Language.EN -> "soon"; Language.UK -> "незабаром"; Language.DE -> "bald" }
 
     // Tooltip — labels
-    val waitingForData: String get() = when (l) { Language.EN -> "Waiting for data..."; Language.UK -> "Очікування даних..." }
-    val percentUsed: String get() = when (l) { Language.EN -> "% used"; Language.UK -> "% вик." }
-    val session5h: String get() = when (l) { Language.EN -> "5h Session"; Language.UK -> "5г Сесія" }
-    val weekly7d: String get() = when (l) { Language.EN -> "7d Weekly"; Language.UK -> "7д Тиждень" }
-    val tokens: String get() = when (l) { Language.EN -> "Tokens"; Language.UK -> "Токени" }
-    val requests: String get() = when (l) { Language.EN -> "Requests"; Language.UK -> "Запити" }
+    val waitingForData: String get() = when (l) {
+        Language.EN -> "Waiting for data..."
+        Language.UK -> "Очікування даних..."
+        Language.DE -> "Warte auf Daten..."
+    }
+    val percentUsed: String get() = when (l) {
+        Language.EN -> "% used"
+        Language.UK -> "% вик."
+        Language.DE -> "% genutzt"
+    }
+    val session5h: String get() = when (l) {
+        Language.EN -> "5h Session"
+        Language.UK -> "5г Сесія"
+        Language.DE -> "5h Sitzung"
+    }
+    val weekly7d: String get() = when (l) {
+        Language.EN -> "7d Weekly"
+        Language.UK -> "7д Тиждень"
+        Language.DE -> "7d Woche"
+    }
+    val tokens: String get() = when (l) {
+        Language.EN -> "Tokens"
+        Language.UK -> "Токени"
+        Language.DE -> "Token"
+    }
+    val requests: String get() = when (l) {
+        Language.EN -> "Requests"
+        Language.UK -> "Запити"
+        Language.DE -> "Anfragen"
+    }
 
     // Settings — section titles
-    val authSection: String get() = when (l) { Language.EN -> "Authentication"; Language.UK -> "Автентифікація" }
-    val optionsSection: String get() = when (l) { Language.EN -> "Options"; Language.UK -> "Параметри" }
-    val statusSection: String get() = when (l) { Language.EN -> "Status"; Language.UK -> "Стан" }
+    val authSection: String get() = when (l) {
+        Language.EN -> "Authentication"
+        Language.UK -> "Автентифікація"
+        Language.DE -> "Authentifizierung"
+    }
+    val optionsSection: String get() = when (l) {
+        Language.EN -> "Options"
+        Language.UK -> "Параметри"
+        Language.DE -> "Optionen"
+    }
+    val statusSection: String get() = when (l) {
+        Language.EN -> "Status"
+        Language.UK -> "Стан"
+        Language.DE -> "Status"
+    }
 
     // Settings — auth section
     val authInfo: String get() = when (l) {
@@ -47,47 +85,116 @@ object S {
             "<b>Альтернатива: стандартний API-ключ (потрібні кредити)</b><br>" +
             "Створіть ключ на <b>console.anthropic.com/settings/keys</b>. " +
             "Формат: <code>sk-ant-api03-...</code></html>"
+        Language.DE ->
+            "<html><b>Empfohlen: OAuth-Token von Claude Code (Pro)</b><br>" +
+            "Wenn Claude Code installiert ist, befindet sich Ihr Token bereits auf der Festplatte. Klicken Sie unten, um es zu laden.<br>" +
+            "Format: <code>sk-ant-oat01-...</code> — gültig für ~20 Tage, dann automatisch erneuert.<br><br>" +
+            "<b>Alternative: Standard-API-Schlüssel (benötigt Guthaben)</b><br>" +
+            "Erstellen Sie einen Schlüssel unter <b>console.anthropic.com/settings/keys</b>. " +
+            "Format: <code>sk-ant-api03-...</code></html>"
     }
-    val autofillBtn: String get() = when (l) { Language.EN -> "⚡ Auto-fill OAuth token"; Language.UK -> "⚡ Завантажити OAuth-токен" }
-    val openConsoleBtn: String get() = when (l) { Language.EN -> "Open Anthropic Console"; Language.UK -> "Відкрити Anthropic Console" }
-    val tokenFieldLabel: String get() = when (l) { Language.EN -> "API key / OAuth token:"; Language.UK -> "API-ключ / OAuth-токен:" }
+    val autofillBtn: String get() = when (l) {
+        Language.EN -> "⚡ Auto-fill OAuth token"
+        Language.UK -> "⚡ Завантажити OAuth-токен"
+        Language.DE -> "⚡ OAuth-Token automatisch einfügen"
+    }
+    val openConsoleBtn: String get() = when (l) {
+        Language.EN -> "Open Anthropic Console"
+        Language.UK -> "Відкрити Anthropic Console"
+        Language.DE -> "Anthropic Console öffnen"
+    }
+    val tokenFieldLabel: String get() = when (l) {
+        Language.EN -> "API key / OAuth token:"
+        Language.UK -> "API-ключ / OAuth-токен:"
+        Language.DE -> "API-Schlüssel / OAuth-Token:"
+    }
     val tokenStorageNote: String get() = when (l) {
         Language.EN -> "<html><small>Stored in IDE config (~/.config/JetBrains/...) — never committed to VCS.</small></html>"
         Language.UK -> "<html><small>Зберігається в конфігурації IDE (~/.config/JetBrains/...) — не потрапляє до VCS.</small></html>"
+        Language.DE -> "<html><small>Gespeichert in der IDE-Konfiguration (~/.config/JetBrains/...) — niemals ins VCS übernommen.</small></html>"
     }
 
     // Settings — options section
-    val refreshLabel: String get() = when (l) { Language.EN -> "Refresh interval:"; Language.UK -> "Інтервал оновлення:" }
-    val refreshUnit: String get() = when (l) { Language.EN -> "seconds"; Language.UK -> "секунд" }
-    val languageLabel: String get() = when (l) { Language.EN -> "Language:"; Language.UK -> "Мова:" }
+    val refreshLabel: String get() = when (l) {
+        Language.EN -> "Refresh interval:"
+        Language.UK -> "Інтервал оновлення:"
+        Language.DE -> "Aktualisierungsintervall:"
+    }
+    val refreshUnit: String get() = when (l) {
+        Language.EN -> "seconds"
+        Language.UK -> "секунд"
+        Language.DE -> "Sekunden"
+    }
+    val languageLabel: String get() = when (l) {
+        Language.EN -> "Language:"
+        Language.UK -> "Мова:"
+        Language.DE -> "Sprache:"
+    }
 
     // Settings — status section
-    val copyDebug: String get() = when (l) { Language.EN -> "Copy debug info"; Language.UK -> "Скопіювати debug-інфо" }
-    val clearKey: String get() = when (l) { Language.EN -> "Clear API key"; Language.UK -> "Очистити API-ключ" }
+    val copyDebug: String get() = when (l) {
+        Language.EN -> "Copy debug info"
+        Language.UK -> "Скопіювати debug-інфо"
+        Language.DE -> "Debug-Info kopieren"
+    }
+    val clearKey: String get() = when (l) {
+        Language.EN -> "Clear API key"
+        Language.UK -> "Очистити API-ключ"
+        Language.DE -> "API-Schlüssel löschen"
+    }
 
     fun currentStatus(d: TokenUsageData): String = when {
         d.error != null -> when (l) {
             Language.EN -> "Error: ${d.error}"
             Language.UK -> "Помилка: ${d.error}"
+            Language.DE -> "Fehler: ${d.error}"
         }
-        d.isUnified ->
-            "OAuth | 5h: ${d.formatUtilization(d.unified5hUtilization)} | 7d: ${d.formatUtilization(d.unified7dUtilization)}"
+        d.isUnified -> when (l) {
+            Language.EN, Language.UK -> "OAuth | 5h: ${d.formatUtilization(d.unified5hUtilization)} | 7d: ${d.formatUtilization(d.unified7dUtilization)}"
+            Language.DE -> "OAuth | 5h: ${d.formatUtilization(d.unified5hUtilization)} | 7d: ${d.formatUtilization(d.unified7dUtilization)}"
+        }
         d.tokensRemaining >= 0 -> when (l) {
             Language.EN -> "Tokens: ${d.tokensRemaining}/${d.tokensLimit} | Requests: ${d.requestsRemaining}/${d.requestsLimit}"
             Language.UK -> "Токени: ${d.tokensRemaining}/${d.tokensLimit} | Запити: ${d.requestsRemaining}/${d.requestsLimit}"
+            Language.DE -> "Token: ${d.tokensRemaining}/${d.tokensLimit} | Anfragen: ${d.requestsRemaining}/${d.requestsLimit}"
         }
         else -> waitingForData
     }
 
     // Dialogs
-    val credNotFoundTitle: String get() = when (l) { Language.EN -> "Claude Code not found"; Language.UK -> "Claude Code не знайдено" }
+    val credNotFoundTitle: String get() = when (l) {
+        Language.EN -> "Claude Code not found"
+        Language.UK -> "Claude Code не знайдено"
+        Language.DE -> "Claude Code nicht gefunden"
+    }
     fun credNotFoundMsg(path: String): String = when (l) {
         Language.EN -> "File not found:\n$path\n\nInstall Claude Code: https://claude.ai/download"
         Language.UK -> "Файл не знайдено:\n$path\n\nВстановіть Claude Code: https://claude.ai/download"
+        Language.DE -> "Datei nicht gefunden:\n$path\n\nInstallieren Sie Claude Code: https://claude.ai/download"
     }
-    val tokenNotFound: String get() = when (l) { Language.EN -> "Token not found in credentials.json"; Language.UK -> "Токен не знайдено у credentials.json" }
-    val errorTitle: String get() = when (l) { Language.EN -> "Error"; Language.UK -> "Помилка" }
-    val tokenPasted: String get() = when (l) { Language.EN -> "OAuth token loaded. Click Apply to save."; Language.UK -> "OAuth-токен завантажено. Натисніть Apply для збереження." }
-    val settingsCleared: String get() = when (l) { Language.EN -> "API key and settings cleared."; Language.UK -> "API-ключ та налаштування очищено." }
-    val debugCopied: String get() = when (l) { Language.EN -> "Debug info copied to clipboard."; Language.UK -> "Debug-інфо скопійовано в буфер обміну." }
+    val tokenNotFound: String get() = when (l) {
+        Language.EN -> "Token not found in credentials.json"
+        Language.UK -> "Токен не знайдено у credentials.json"
+        Language.DE -> "Token nicht in credentials.json gefunden"
+    }
+    val errorTitle: String get() = when (l) {
+        Language.EN -> "Error"
+        Language.UK -> "Помилка"
+        Language.DE -> "Fehler"
+    }
+    val tokenPasted: String get() = when (l) {
+        Language.EN -> "OAuth token loaded. Click Apply to save."
+        Language.UK -> "OAuth-токен завантажено. Натисніть Apply для збереження."
+        Language.DE -> "OAuth-Token geladen. Klicken Sie auf Übernehmen, um zu speichern."
+    }
+    val settingsCleared: String get() = when (l) {
+        Language.EN -> "API key and settings cleared."
+        Language.UK -> "API-ключ та налаштування очищено."
+        Language.DE -> "API-Schlüssel und Einstellungen gelöscht."
+    }
+    val debugCopied: String get() = when (l) {
+        Language.EN -> "Debug info copied to clipboard."
+        Language.UK -> "Debug-інфо скопійовано в буфер обміну."
+        Language.DE -> "Debug-Info in die Zwischenablage kopiert."
+    }
 }
