@@ -17,7 +17,7 @@ If you find this plugin useful and want to support its development, you can trea
 
 ## 🖼️ Preview
 
-![Plugin Preview](https://i.ibb.co/Ldd3qxxt/Screenshot-2026-05-15-011547.png)
+![Plugin Preview](https://i.ibb.co/RGzjtZ9j/Screenshot-2026-05-15-011811.png)
 
 ---
 
