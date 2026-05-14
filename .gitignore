@@ -1,0 +1,23 @@
+# IntelliJ project files
+.idea/
+*.iml
+
+# Gradle
+.gradle/
+build/
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# JetBrains IDE sandbox
+build/idea-sandbox/
+
+# Other
+*.swp
+*.swo
+

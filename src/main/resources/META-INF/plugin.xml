@@ -1,0 +1,35 @@
+<idea-plugin>
+    <id>com.claudemonitor.claude-token-monitor</id>
+    <name>Claude Token Monitor</name>
+    <vendor>Claude Monitor</vendor>
+    <description><![CDATA[
+        Shows Anthropic Claude API rate limit usage (tokens &amp; requests remaining) in the IDE status bar.<br>
+        Configure your API key in <b>Settings → Tools → Claude Token Monitor</b>.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <applicationListeners>
+        <listener class="com.claudemonitor.cleanup.ClaudePluginCleanupListener"
+                  topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+    </applicationListeners>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="Claude Token Monitor"
+                           displayType="BALLOON"
+                           isLogByDefault="false"/>
+        <applicationService
+            serviceImplementation="com.claudemonitor.settings.ClaudeSettings"/>
+
+        <statusBarWidgetFactory
+            implementation="com.claudemonitor.statusbar.ClaudeStatusBarWidgetFactory"
+            id="ClaudeTokenMonitor"
+            order="last"/>
+
+        <applicationConfigurable
+            parentId="tools"
+            instance="com.claudemonitor.settings.ClaudeSettingsConfigurable"
+            id="com.claudemonitor.settings"
+            displayName="Claude Token Monitor"/>
+    </extensions>
+</idea-plugin>
