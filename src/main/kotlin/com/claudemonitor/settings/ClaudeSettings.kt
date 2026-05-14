@@ -5,7 +5,7 @@ import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
-// ...existing code...
+import com.claudemonitor.settings.Language
 
 @State(name = "ClaudeSettings", storages = [Storage("claude-token-monitor.xml")])
 @Service(Service.Level.APP)
@@ -13,7 +13,7 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
 
     data class State(
         var apiKey: String = "",
-        var refreshIntervalSeconds: Int = 60,
+        var refreshIntervalSeconds: Int = 30, // default changed from 60 to 30
         var language: String = Language.EN.name
     )
 
@@ -32,8 +32,6 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         set(value) { myState.language = value.name }
 
     // slotOrder удалён, порядок элементов фиксирован
-
-    // ...existing code...
 
     override fun getState(): State = myState
     override fun loadState(state: State) { myState = state }

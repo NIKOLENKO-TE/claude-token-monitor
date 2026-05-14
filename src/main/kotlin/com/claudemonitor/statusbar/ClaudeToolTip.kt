@@ -60,7 +60,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel() {
         g2.font = base.deriveFont(Font.BOLD, 12f)
         val titleFm = g2.fontMetrics
         g2.color = fg
-        g2.drawString("Claude AI Pro — Usage Limits", ins.left, y + titleFm.ascent)
+        g2.drawString("Claude AI Pro Usage Limits", ins.left, y + titleFm.ascent)
         y += titleFm.height + 5
 
         g2.color = sep

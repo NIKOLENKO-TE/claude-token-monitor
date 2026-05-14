@@ -39,6 +39,9 @@ class ClaudeSettingsConfigurable : Configurable {
         val content = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             border = JBUI.Borders.empty(4)
+            // --- Add support/donate/github links at the very top ---
+            add(buildLinksPanel())
+            add(Box.createVerticalStrut(8))
             add(buildAuthSection())
             add(Box.createVerticalStrut(8))
             add(buildOptionsSection())
@@ -49,6 +52,22 @@ class ClaudeSettingsConfigurable : Configurable {
         outer.add(content, BorderLayout.NORTH)
         panel = outer
         return outer
+    }
+
+    private fun buildLinksPanel(): JPanel {
+        val linkPanel = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
+        linkPanel.isOpaque = false
+        val donateBtn = JButton("\u2615 Buy me a coffee").apply {
+            toolTipText = "Support the author"
+            addActionListener { BrowserUtil.browse(DONATE_URL) }
+        }
+        val githubBtn = JButton("GitHub").apply {
+            toolTipText = "Project on GitHub"
+            addActionListener { BrowserUtil.browse(GITHUB_URL) }
+        }
+        linkPanel.add(donateBtn)
+        linkPanel.add(githubBtn)
+        return linkPanel
     }
 
     private fun buildAuthSection(): JPanel {
@@ -76,6 +95,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private fun buildOptionsSection(): JPanel {
         val p = sectionPanel(S.optionsSection)
 
+        // Refresh interval
         p.add(JLabel(S.refreshLabel), gbc(0, 0, top = 6))
         val spinRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
         spinRow.isOpaque = false
@@ -83,20 +103,12 @@ class ClaudeSettingsConfigurable : Configurable {
         spinRow.add(JLabel(S.refreshUnit))
         p.add(spinRow, gbc(1, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
+        // Language selection
+        p.add(JLabel("Language:"), gbc(0, 1, top = 6))
+        p.add(langCombo!!, gbc(1, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+
         // --- Add support/donate/github links ---
-        val linkPanel = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
-        linkPanel.isOpaque = false
-        val donateBtn = JButton("☕ Buy me a coffee").apply {
-            toolTipText = "Support the author"
-            addActionListener { BrowserUtil.browse(DONATE_URL) }
-        }
-        val githubBtn = JButton("GitHub").apply {
-            toolTipText = "Project on GitHub"
-            addActionListener { BrowserUtil.browse(GITHUB_URL) }
-        }
-        linkPanel.add(donateBtn)
-        linkPanel.add(githubBtn)
-        p.add(linkPanel, gbc(0, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 12))
+        // --- Already added in buildLinksPanel() ---
         // ---
 
         return p

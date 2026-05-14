@@ -4,6 +4,7 @@
 ![MIT License](https://img.shields.io/badge/License-MIT-green.svg)
 
 > **JetBrains IDE plugin that shows Claude API rate-limit usage (tokens/requests remaining) in the status bar.**
+> Supports English and Ukrainian languages.
 > [☕ Buy me a coffee](https://buymeacoffee.com/nikolenkote) &nbsp;|&nbsp; [GitHub Project](https://github.com/NIKOLENKO-TE/claude-token-monitor)
 
 ---
@@ -17,7 +18,12 @@ If you find this plugin useful and want to support its development, you can trea
 
 ## 🖼️ Preview
 
-![Plugin Preview](https://i.ibb.co/dwGcgzdJ/Screenshot-2026-05-15-012447.png)
+<p align="center">
+  <img src="https://i.ibb.co/dwGcgzdJ/Screenshot-2026-05-15-012447.png" alt="Plugin Preview" width="48%"/>
+  <img src="https://i.ibb.co/J8tw4cw/2.png" alt="Ukrainian Language Preview" width="48%"/>
+</p>
+
+_Left: English UI. Right: Ukrainian language support._
 
 ---
 
