@@ -4,12 +4,20 @@
 ![MIT License](https://img.shields.io/badge/License-MIT-green.svg)
 
 > **JetBrains IDE plugin that shows Claude API rate-limit usage (tokens/requests remaining) in the status bar.**
+> [☕ Buy me a coffee](https://buymeacoffee.com/nikolenkote) &nbsp;|&nbsp; [GitHub Project](https://github.com/NIKOLENKO-TE/claude-token-monitor)
+
+---
+
+## ☕ Buy me a coffee
+If you find this plugin useful and want to support its development, you can treat me to a coffee! Your support helps me keep the project up to date and add new features.
+
+[Buy me a coffee →](https://buymeacoffee.com/nikolenkote)
 
 ---
 
 ## 🖼️ Preview
 
-![Plugin Preview](https://i.ibb.co/RGzjtZ9j/Screenshot-2026-05-15-011811.png)
+![Plugin Preview](https://i.ibb.co/Ldd3qxxt/Screenshot-2026-05-15-011547.png)
 
 ---
 
@@ -40,11 +48,6 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE) for detai
 
 ---
 
-## ☕ Support
-If you like this plugin, you can [buy me a coffee](https://buymeacoffee.com/yourname).
-
----
-
 ## 📷 Screenshots
 <!--
 Add more screenshots here if needed.
@@ -58,4 +61,4 @@ Pull requests and suggestions are welcome! For major changes, please open an iss
 ---
 
 ## 📫 Contact
-For questions or feedback, open an issue or reach out via [GitHub](https://github.com/yourusername/claude-token-monitor).
+For questions or feedback, open an issue or reach out via [GitHub](https://github.com/NIKOLENKO-TE/claude-token-monitor).

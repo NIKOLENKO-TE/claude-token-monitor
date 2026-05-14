@@ -13,8 +13,6 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.swing.*
-import javax.swing.BorderFactory
-// ...existing imports...
 
 class ClaudeSettingsConfigurable : Configurable {
 
@@ -27,6 +25,8 @@ class ClaudeSettingsConfigurable : Configurable {
 
     companion object {
         private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
+        private const val DONATE_URL = "https://buymeacoffee.com/nikolenkote"
+        private const val GITHUB_URL = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
     }
 
     override fun getDisplayName() = "Claude Token Monitor"
@@ -65,7 +65,10 @@ class ClaudeSettingsConfigurable : Configurable {
         p.add(JLabel(S.tokenFieldLabel), gbc(0, 2, top = 8))
         p.add(apiKeyField!!, gbc(1, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 8))
 
-        p.add(JLabel(S.tokenStorageNote), gbc(0, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 4))
+        p.add(
+            JLabel(S.tokenStorageNote),
+            gbc(0, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 4)
+        )
 
         return p
     }
@@ -80,8 +83,21 @@ class ClaudeSettingsConfigurable : Configurable {
         spinRow.add(JLabel(S.refreshUnit))
         p.add(spinRow, gbc(1, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
-        p.add(JLabel(S.languageLabel), gbc(0, 1, top = 6))
-        p.add(langCombo!!, gbc(1, 1, top = 6))
+        // --- Add support/donate/github links ---
+        val linkPanel = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
+        linkPanel.isOpaque = false
+        val donateBtn = JButton("☕ Buy me a coffee").apply {
+            toolTipText = "Support the author"
+            addActionListener { BrowserUtil.browse(DONATE_URL) }
+        }
+        val githubBtn = JButton("GitHub").apply {
+            toolTipText = "Project on GitHub"
+            addActionListener { BrowserUtil.browse(GITHUB_URL) }
+        }
+        linkPanel.add(donateBtn)
+        linkPanel.add(githubBtn)
+        p.add(linkPanel, gbc(0, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 12))
+        // ---
 
         return p
     }
@@ -109,11 +125,7 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun gbc(
-        x: Int, y: Int,
-        fill: Int = GridBagConstraints.NONE,
-        weightX: Double = 0.0,
-        width: Int = 1,
-        top: Int = 4
+        x: Int, y: Int, fill: Int = GridBagConstraints.NONE, weightX: Double = 0.0, width: Int = 1, top: Int = 4
     ) = GridBagConstraints().apply {
         gridx = x; gridy = y; gridwidth = width
         this.fill = fill; this.weightx = weightX
@@ -123,9 +135,7 @@ class ClaudeSettingsConfigurable : Configurable {
 
     override fun isModified(): Boolean {
         val s = ClaudeSettings.getInstance()
-        return String(apiKeyField!!.password) != s.apiKey ||
-               refreshSpinner!!.value != s.refreshIntervalSeconds ||
-               langCombo!!.selectedItem as Language != s.language
+        return String(apiKeyField!!.password) != s.apiKey || refreshSpinner!!.value != s.refreshIntervalSeconds || langCombo!!.selectedItem as Language != s.language
     }
 
     override fun apply() {
@@ -151,7 +161,9 @@ class ClaudeSettingsConfigurable : Configurable {
     private fun pasteOAuthToken() {
         val credFile = File(System.getProperty("user.home"), ".claude/.credentials.json")
         if (!credFile.exists()) {
-            JOptionPane.showMessageDialog(panel, S.credNotFoundMsg(credFile.absolutePath), S.credNotFoundTitle, JOptionPane.WARNING_MESSAGE)
+            JOptionPane.showMessageDialog(
+                panel, S.credNotFoundMsg(credFile.absolutePath), S.credNotFoundTitle, JOptionPane.WARNING_MESSAGE
+            )
             return
         }
         val token = Regex(""""accessToken"\s*:\s*"([^"]+)"""").find(credFile.readText())?.groupValues?.get(1)
@@ -188,6 +200,7 @@ class ClaudeSettingsConfigurable : Configurable {
                     appendLine("5h reset epoch: ${d.unified5hReset}")
                     appendLine("7d reset epoch: ${d.unified7dReset}")
                 }
+
                 else -> {
                     appendLine("Mode: API Key")
                     appendLine("Tokens remaining: ${d.tokensRemaining}")
@@ -197,7 +210,9 @@ class ClaudeSettingsConfigurable : Configurable {
                     appendLine("Tokens reset: ${d.tokensReset}")
                 }
             }
-            if (d.debugInfo.isNotBlank()) { appendLine(); append("Internal: ${d.debugInfo}") }
+            if (d.debugInfo.isNotBlank()) {
+                appendLine(); append("Internal: ${d.debugInfo}")
+            }
         }
         val sel = StringSelection(text)
         Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
@@ -205,9 +220,7 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun notify(msg: String) {
-        NotificationGroupManager.getInstance()
-            .getNotificationGroup("Claude Token Monitor")
-            ?.createNotification(msg, NotificationType.INFORMATION)
-            ?.notify(null)
+        NotificationGroupManager.getInstance().getNotificationGroup("Claude Token Monitor")
+            ?.createNotification(msg, NotificationType.INFORMATION)?.notify(null)
     }
 }
