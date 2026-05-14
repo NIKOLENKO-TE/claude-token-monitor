@@ -1,0 +1,61 @@
+# Claude Token Monitor
+
+![JetBrains Plugin](https://img.shields.io/badge/JetBrains-Plugin-blue?logo=jetbrains)
+![MIT License](https://img.shields.io/badge/License-MIT-green.svg)
+
+> **JetBrains IDE plugin that shows Claude API rate-limit usage (tokens/requests remaining) in the status bar.**
+
+---
+
+## 🖼️ Preview
+
+![Plugin Preview](https://i.ibb.co/RGzjtZ9j/Screenshot-2026-05-15-011811.png)
+
+---
+
+## ✨ Features
+- **Live status bar widget**: Shows your Claude API token and request usage right in the IDE
+- **5-hour and 7-day limits**: Visualizes both short-term and weekly usage
+- **Simple, non-intrusive UI**: Minimalist, always visible, no clutter
+- **Configurable polling**: Set your own refresh interval
+
+---
+
+## 🚀 Installation
+1. **Build**: Run `./gradlew buildPlugin` (or download the latest release ZIP)
+2. **Install**: In your JetBrains IDE, go to `Settings → Plugins → Install Plugin from Disk...` and select the ZIP file from `build/distributions/`
+
+---
+
+## ⚙️ Usage
+- Open `Settings → Tools → Claude Token Monitor`
+- Paste your Claude API key
+- Set polling interval if needed
+- The status bar will show your current token and request usage
+
+---
+
+## 📝 License
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+---
+
+## ☕ Support
+If you like this plugin, you can [buy me a coffee](https://buymeacoffee.com/yourname).
+
+---
+
+## 📷 Screenshots
+<!--
+Add more screenshots here if needed.
+-->
+
+---
+
+## 🤝 Contributing
+Pull requests and suggestions are welcome! For major changes, please open an issue first to discuss what you would like to change.
+
+---
+
+## 📫 Contact
+For questions or feedback, open an issue or reach out via [GitHub](https://github.com/yourusername/claude-token-monitor).

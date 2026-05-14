@@ -47,10 +47,10 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     companion object {
         private const val D = 20
-        private const val STROKE = 6f
+        private const val STROKE = 7f
         private const val GAP = 6
-        private const val BAR_W = 70 //76
-        private const val BAR_H = 9 //5
+        private const val BAR_W = 70
+        private const val BAR_H = 8
         private const val BAR_GAP = 3
     }
 
