@@ -281,6 +281,16 @@ object S {
         Language.UK -> "Показати текст токенів"
         Language.DE -> "Token-Text anzeigen"
     }
+    val showDotLabel: String get() = when (l) {
+        Language.EN -> "Show dot indicator"
+        Language.UK -> "Показати індикатор-точку"
+        Language.DE -> "Punkt-Indikator anzeigen"
+    }
+    val showBulbLabel: String get() = when (l) {
+        Language.EN -> "Show refresh bulb (click to refresh)"
+        Language.UK -> "Показати лампочку оновлення (натисніть для оновлення)"
+        Language.DE -> "Aktualisierungsbirne anzeigen (klicken zum Aktualisieren)"
+    }
 
     // Feature 7 — text format options
     val textFormatPercent: String get() = when (l) {

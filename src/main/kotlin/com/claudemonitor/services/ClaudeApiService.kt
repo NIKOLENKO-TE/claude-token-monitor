@@ -37,6 +37,10 @@ class ClaudeApiService : Disposable {
     var lastData: TokenUsageData = TokenUsageData(error = S.notInitialized)
         private set
 
+    @Volatile
+    var isFetching: Boolean = false
+        private set
+
     @Volatile private var cachedModelId: String? = null
     @Volatile private var cachedModelList: List<String> = emptyList()
     @Volatile private var modelCacheExpiry: Long = 0L
@@ -67,6 +71,7 @@ class ClaudeApiService : Disposable {
     fun fetchNow() = scheduler.submit(::fetch)
 
     private fun fetch() {
+        isFetching = true
         val apiKey = ClaudeSettings.getInstance().apiKey.trim()
         if (apiKey.isBlank()) {
             update(TokenUsageData(error = S.noApiKey))
@@ -221,6 +226,7 @@ class ClaudeApiService : Disposable {
     } catch (_: Exception) { null }
 
     private fun update(data: TokenUsageData) {
+        isFetching = false
         lastData = data
         trackHistory(data)
         val wasFirst = isFirstFetch
