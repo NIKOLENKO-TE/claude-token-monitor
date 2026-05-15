@@ -3,9 +3,6 @@
     <name>Claude Token Monitor</name>
     <vendor>Claude Monitor</vendor>
     <description><![CDATA[
-    <p>
-      <a href="https://buymeacoffee.com/nikolenkote">☕ Buy me a coffee</a>
-    </p>
         <p>
           Track your Claude API rate limits in real time - right from the IDE status bar.
           No more switching to the Anthropic console mid-session to check if you're about
@@ -22,7 +19,7 @@
         <h3>Key features</h3>
         <ul>
           <li><b>Live status bar widget</b> - color-coded indicator updates automatically
-              (green → orange → red as usage climbs)</li>
+              (green to orange to red as usage climbs)</li>
           <li><b>Dual rolling-window tracking</b> - monitors both the 5-hour and 7-day
               windows for Claude.ai Pro / OAuth accounts</li>
           <li><b>Detailed hover popup</b> - shows tokens used, requests remaining,
@@ -48,6 +45,8 @@
           Open <b>Tools → Claude Token Monitor</b> to enter your API key or OAuth token,
           set the refresh interval, and link directly to the Anthropic console.
         </p>
+
+        <p><a href="https://buymeacoffee.com/nikolenkote">Support the author</a></p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
