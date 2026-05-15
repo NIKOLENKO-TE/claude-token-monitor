@@ -72,6 +72,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private fun buildLinksPanel(): JPanel {
         val linkPanel = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
         linkPanel.isOpaque = false
+        linkPanel.alignmentX = Component.LEFT_ALIGNMENT
         linkPanel.add(JButton("☕ Buy me a coffee").apply {
             toolTipText = "Support the author"
             addActionListener { BrowserUtil.browse(DONATE_URL) }
@@ -275,6 +276,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private fun sectionPanel(title: String): JPanel {
         val p = JPanel(GridBagLayout())
         p.border = BorderFactory.createTitledBorder(BorderFactory.createEtchedBorder(), title)
+        p.alignmentX = Component.LEFT_ALIGNMENT
         return p
     }
 

@@ -23,7 +23,7 @@ import javax.swing.Timer
 // Shared drawing utilities used by status bar widget and settings preview
 object WidgetRenderer {
     const val D = 20
-    const val STROKE = 7f
+    const val STROKE = 5f
     const val GAP = 6
     const val BAR_W = 70
     const val BAR_H = 8
@@ -198,8 +198,10 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         val data  = ClaudeApiService.getInstance().lastData
         val cy    = height / 2
         var x     = insets.left
-        val bar1y = cy - WidgetRenderer.BAR_H - WidgetRenderer.BAR_GAP / 2
-        val bar2y = cy + WidgetRenderer.BAR_GAP / 2
+        val onlyOneBar = s.showBar5h xor s.showBar7d
+        val barH  = if (onlyOneBar) WidgetRenderer.BAR_H * 2 else WidgetRenderer.BAR_H
+        val bar1y = if (onlyOneBar) cy - barH / 2 else cy - WidgetRenderer.BAR_H - WidgetRenderer.BAR_GAP / 2
+        val bar2y = if (onlyOneBar) cy - barH / 2 else cy + WidgetRenderer.BAR_GAP / 2
         val dim   = Color(100, 100, 100)
 
         for (id in s.elementOrder) {
@@ -224,7 +226,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                                 WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
                             else -> dim
                         }
-                        WidgetRenderer.drawBar(g2, x, bar1y, WidgetRenderer.BAR_W, WidgetRenderer.BAR_H, WidgetRenderer.bar5hFill(data), color)
+                        WidgetRenderer.drawBar(g2, x, bar1y, WidgetRenderer.BAR_W, barH, WidgetRenderer.bar5hFill(data), color)
                     }
                     if (s.showBar7d) {
                         val color = when {
@@ -232,7 +234,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                             data.isUnified -> WidgetRenderer.utilizationColor(data.unified7dUtilization.toFloat(), colorLow, colorMid, colorHigh)
                             else -> dim
                         }
-                        WidgetRenderer.drawBar(g2, x, bar2y, WidgetRenderer.BAR_W, WidgetRenderer.BAR_H, WidgetRenderer.bar7dFill(data), color)
+                        WidgetRenderer.drawBar(g2, x, bar2y, WidgetRenderer.BAR_W, barH, WidgetRenderer.bar7dFill(data), color)
                     }
                     x += WidgetRenderer.BAR_W + WidgetRenderer.GAP
                 }

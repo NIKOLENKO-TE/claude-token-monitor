@@ -239,4 +239,10 @@ object S {
     val bar7dLabel: String get() = when (l) {
         Language.EN -> "7d"; Language.UK -> "7д"; Language.DE -> "7d"
     }
+    val tokShort: String get() = when (l) {
+        Language.EN -> "Tok"; Language.UK -> "Tok"; Language.DE -> "Tok"
+    }
+    val reqShort: String get() = when (l) {
+        Language.EN -> "Req"; Language.UK -> "Req"; Language.DE -> "Anf"
+    }
 }

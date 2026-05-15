@@ -50,8 +50,10 @@ class WidgetPreviewPanel : JPanel() {
         val STROKE = WidgetRenderer.STROKE
 
         val cy    = height / 2
-        val bar1y = cy - BAR_H - BAR_GAP / 2
-        val bar2y = cy + BAR_GAP / 2
+        val onlyOneBar = showBar5h xor showBar7d
+        val barH  = if (onlyOneBar) BAR_H * 2 else BAR_H
+        val bar1y = if (onlyOneBar) cy - barH / 2 else cy - BAR_H - BAR_GAP / 2
+        val bar2y = if (onlyOneBar) cy - barH / 2 else cy + BAR_GAP / 2
 
         // Compute total widget width to center in preview
         var totalW = 0
@@ -76,11 +78,11 @@ class WidgetPreviewPanel : JPanel() {
                 "bars" -> if (showBar5h || showBar7d) {
                     if (showBar5h) {
                         val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh)
-                        WidgetRenderer.drawBar(g2, x, bar1y, BAR_W, BAR_H, FILL_LOW, color)
+                        WidgetRenderer.drawBar(g2, x, bar1y, BAR_W, barH, FILL_LOW, color)
                     }
                     if (showBar7d) {
                         val color = WidgetRenderer.utilizationColor(FILL_MID, colorLow, colorMid, colorHigh)
-                        WidgetRenderer.drawBar(g2, x, bar2y, BAR_W, BAR_H, FILL_MID, color)
+                        WidgetRenderer.drawBar(g2, x, bar2y, BAR_W, barH, FILL_MID, color)
                     }
                     x += BAR_W + GAP
                 }

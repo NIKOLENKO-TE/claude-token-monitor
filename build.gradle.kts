@@ -57,8 +57,6 @@ intellijPlatform {
     pluginConfiguration {
         name = "Claude Token Monitor"
         version = project.version.toString()
-        description = "Real-time Claude API rate-limit monitor in your IDE status bar. Track token and request usage with color-coded indicators and a detailed hover popup."
-
         ideaVersion {
             sinceBuild = "241"
             untilBuild = provider { null }

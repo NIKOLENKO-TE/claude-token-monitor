@@ -45,7 +45,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel() {
 
     override fun getPreferredSize(): Dimension {
         val ins = insets
-        val h = if (data.isUnified || data.tokensRemaining >= 0) 134 else 38
+        val h = if (data.isUnified || data.tokensRemaining >= 0) 150 else 38
         return Dimension(CONTENT_W + ins.left + ins.right, h + ins.top + ins.bottom)
     }
 
@@ -142,14 +142,16 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel() {
                 rightFill = (1f - rightUtil).coerceIn(0f, 1f)
             }
 
-            drawLargeRing(g2, ins.left,                       ringCy, leftFill  * eased, utilizationColor(leftUtil))
-            drawLargeRing(g2, width - ins.right - RING_D, ringCy, rightFill * eased, utilizationColor(rightUtil))
+            val leftLabel  = if (data.isUnified) S.bar5hLabel else S.tokShort
+            val rightLabel = if (data.isUnified) S.bar7dLabel else S.reqShort
+            drawLargeRing(g2, ins.left,                    ringCy, leftFill  * eased, utilizationColor(leftUtil),  leftLabel,  base)
+            drawLargeRing(g2, width - ins.right - RING_D, ringCy, rightFill * eased, utilizationColor(rightUtil), rightLabel, base)
         }
 
         g2.dispose()
     }
 
-    private fun drawLargeRing(g: Graphics2D, cx: Int, cy: Int, fill: Float, color: Color) {
+    private fun drawLargeRing(g: Graphics2D, cx: Int, cy: Int, fill: Float, color: Color, label: String, font: Font) {
         val inset = (RING_STROKE / 2f + 0.5f).toInt()
         val od = RING_D - inset * 2
         val x  = cx + inset
@@ -161,6 +163,11 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel() {
             g.color = color
             g.drawArc(x, y, od, od, 90, -(fill * 360).toInt())
         }
+        val labelFont = font.deriveFont(Font.BOLD, 9f)
+        val fm = g.getFontMetrics(labelFont)
+        g.font = labelFont
+        g.color = JBColor(Color(0x555555), Color(0xAAAAAA))
+        g.drawString(label, cx + (RING_D - fm.stringWidth(label)) / 2, cy + RING_D / 2 + fm.ascent + 2)
     }
 
     private fun drawSection(
