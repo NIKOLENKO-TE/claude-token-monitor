@@ -130,6 +130,18 @@ object S {
         Language.DE -> "<html><small>Gespeichert in der IDE-Konfiguration (~/.config/JetBrains/...) — niemals ins VCS übernommen.</small></html>"
     }
 
+    // Settings — account label
+    val accountLabelField: String get() = when (l) {
+        Language.EN -> "Account label:"
+        Language.UK -> "Мітка акаунту:"
+        Language.DE -> "Konto-Bezeichnung:"
+    }
+    val accountLabelHint: String get() = when (l) {
+        Language.EN -> "e.g. work, personal..."
+        Language.UK -> "напр. робота, особисте..."
+        Language.DE -> "z.B. Arbeit, privat..."
+    }
+
     // Settings — options section
     val refreshLabel: String get() = when (l) {
         Language.EN -> "Refresh interval:"

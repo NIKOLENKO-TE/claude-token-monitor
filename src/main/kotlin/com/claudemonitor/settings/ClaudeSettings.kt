@@ -13,6 +13,7 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
 
     data class State(
         var apiKey: String = "",
+        var accountLabel: String = "",
         var refreshIntervalSeconds: Int = 30,
         var language: String = Language.EN.name,
         var showRing5h: Boolean = true,
@@ -32,6 +33,10 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var apiKey: String
         get() = myState.apiKey
         set(value) { myState.apiKey = value }
+
+    var accountLabel: String
+        get() = myState.accountLabel
+        set(value) { myState.accountLabel = value }
 
     var refreshIntervalSeconds: Int
         get() = myState.refreshIntervalSeconds

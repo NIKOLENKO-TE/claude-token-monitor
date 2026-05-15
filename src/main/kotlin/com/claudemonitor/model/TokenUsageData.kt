@@ -14,6 +14,9 @@ data class TokenUsageData(
     val unified7dUtilization: Double = -1.0,
     val unified5hReset: Long = -1,
     val unified7dReset: Long = -1,
+    // Connection info
+    val modelId: String = "",
+    val connectionType: String = "",
     val debugInfo: String = ""
 ) {
     val isUnified: Boolean get() = unified5hUtilization >= 0

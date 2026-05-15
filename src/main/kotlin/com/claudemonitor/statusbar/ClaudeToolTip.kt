@@ -48,9 +48,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel() {
 
     override fun getPreferredSize(): Dimension {
         val ins = insets
+        val accountLabel = ClaudeSettings.getInstance().accountLabel
         val hasData = data.isUnified || data.tokensRemaining >= 0
+        val hasInfo = data.modelId.isNotBlank() || data.connectionType.isNotBlank()
         val h = if (!hasData) 38 else {
             var v = 140
+            if (accountLabel.isNotBlank()) v += 18
+            if (hasInfo) v += 20
             if (data.isUnified && data.unifiedStatus.isNotBlank()) v += 20
             if (ClaudeApiService.getInstance().history.size >= 3) v += 58
             v
@@ -73,6 +77,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel() {
 
         val barsLeft  = ins.left + RING_SIDE_W
         val barsRight = width - ins.right - RING_SIDE_W
+        val accountLabel = ClaudeSettings.getInstance().accountLabel
 
         var y = ins.top
 
@@ -82,13 +87,38 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel() {
         g2.color = fg
         val title = if (data.isUnified) S.popupTitleOAuth else S.popupTitleApiKey
         g2.drawString(title, ins.left, y + titleFm.ascent)
-        y += titleFm.height + 5
+        y += titleFm.height + 3
+
+        // Account label (if set)
+        if (accountLabel.isNotBlank()) {
+            g2.font = base.deriveFont(Font.PLAIN, 10f)
+            val almFm = g2.fontMetrics
+            g2.color = dim
+            g2.drawString(accountLabel, ins.left, y + almFm.ascent)
+            y += almFm.height + 4
+        } else {
+            y += 2
+        }
 
         // Separator
         g2.color = sep
         g2.stroke = BasicStroke(1f)
         g2.drawLine(ins.left, y, width - ins.right, y)
         y += 10
+
+        // Model + connection type info line
+        val hasData = data.isUnified || data.tokensRemaining >= 0
+        if (hasData && (data.modelId.isNotBlank() || data.connectionType.isNotBlank())) {
+            g2.font = base.deriveFont(Font.PLAIN, 10f)
+            val fm = g2.fontMetrics
+            g2.color = dim
+            val parts = listOfNotNull(
+                data.modelId.takeIf { it.isNotBlank() },
+                data.connectionType.takeIf { it.isNotBlank() }
+            )
+            g2.drawString(parts.joinToString("  ·  "), ins.left, y + fm.ascent)
+            y += fm.height + 6
+        }
 
         // Status badge (Feature 5 — OAuth only)
         if (data.isUnified && data.unifiedStatus.isNotBlank()) {

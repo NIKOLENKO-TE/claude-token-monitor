@@ -89,9 +89,9 @@ class ClaudeApiService : Disposable {
                 val modelsResp = httpClient.send(modelsReq, HttpResponse.BodyHandlers.ofString())
                 if (modelsResp.statusCode() != 200) {
                     update(when (modelsResp.statusCode()) {
-                        401  -> TokenUsageData(error = "Invalid API key (401)", debugInfo = "key: $prefix…")
-                        403  -> TokenUsageData(error = "Forbidden (403)", debugInfo = "key: $prefix…")
-                        else -> TokenUsageData(error = "HTTP ${modelsResp.statusCode()}", debugInfo = "key: $prefix… | ${modelsResp.body().take(120)}")
+                        401  -> TokenUsageData(error = "Invalid API key (401)", connectionType = "API Key", debugInfo = "key: $prefix…")
+                        403  -> TokenUsageData(error = "Forbidden (403)", connectionType = "API Key", debugInfo = "key: $prefix…")
+                        else -> TokenUsageData(error = "HTTP ${modelsResp.statusCode()}", connectionType = "API Key", debugInfo = "key: $prefix… | ${modelsResp.body().take(120)}")
                     })
                     return
                 }
@@ -131,17 +131,19 @@ class ClaudeApiService : Disposable {
                         requestsRemaining = header("anthropic-ratelimit-requests-remaining"),
                         requestsLimit     = header("anthropic-ratelimit-requests-limit"),
                         tokensReset       = h.firstValue("anthropic-ratelimit-tokens-reset").orElse(""),
+                        modelId           = modelId,
+                        connectionType    = "API Key",
                         debugInfo         = "API key | HTTP ${response.statusCode()} | model: $modelId | key: $prefix… | models: ${cachedModelList.take(3)}"
                     )
                     400  -> {
                         val body = response.body()
                         val msg = if ("credit balance" in body) "No credits — top up at console.anthropic.com"
                                   else "HTTP 400"
-                        TokenUsageData(error = msg, debugInfo = "model: $modelId | key: $prefix… | ${body.take(150)}")
+                        TokenUsageData(error = msg, modelId = modelId, connectionType = "API Key", debugInfo = "model: $modelId | key: $prefix… | ${body.take(150)}")
                     }
-                    401  -> TokenUsageData(error = "Invalid API key (401)", debugInfo = "key: $prefix…")
-                    403  -> TokenUsageData(error = "Forbidden (403)", debugInfo = "key: $prefix…")
-                    else -> TokenUsageData(error = "HTTP ${response.statusCode()}", debugInfo = "model: $modelId | key: $prefix… | ${response.body().take(150)}")
+                    401  -> TokenUsageData(error = "Invalid API key (401)", connectionType = "API Key", debugInfo = "key: $prefix…")
+                    403  -> TokenUsageData(error = "Forbidden (403)", connectionType = "API Key", debugInfo = "key: $prefix…")
+                    else -> TokenUsageData(error = "HTTP ${response.statusCode()}", modelId = modelId, connectionType = "API Key", debugInfo = "model: $modelId | key: $prefix… | ${response.body().take(150)}")
                 }
             )
         } catch (e: Exception) {
@@ -179,11 +181,13 @@ class ClaudeApiService : Disposable {
                         unified7dUtilization = u7d,
                         unified5hReset       = lng("anthropic-ratelimit-unified-5h-reset"),
                         unified7dReset       = lng("anthropic-ratelimit-unified-7d-reset"),
+                        modelId              = "claude-haiku-4-5-20251001",
+                        connectionType       = "Claude.ai Pro",
                         debugInfo            = "OAuth mode | HTTP ${response.statusCode()} | 5h=$u5h 7d=$u7d | key: $prefix…"
                     )
-                    401  -> TokenUsageData(error = S.oauthTokenExpired, debugInfo = "key: $prefix…")
-                    403  -> TokenUsageData(error = "Forbidden (403)", debugInfo = "key: $prefix…")
-                    else -> TokenUsageData(error = "HTTP ${response.statusCode()}", debugInfo = "key: $prefix…")
+                    401  -> TokenUsageData(error = S.oauthTokenExpired, connectionType = "Claude.ai Pro", debugInfo = "key: $prefix…")
+                    403  -> TokenUsageData(error = "Forbidden (403)", connectionType = "Claude.ai Pro", debugInfo = "key: $prefix…")
+                    else -> TokenUsageData(error = "HTTP ${response.statusCode()}", connectionType = "Claude.ai Pro", debugInfo = "key: $prefix…")
                 }
             )
         } catch (e: Exception) {

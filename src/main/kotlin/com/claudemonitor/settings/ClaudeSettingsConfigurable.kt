@@ -21,6 +21,7 @@ class ClaudeSettingsConfigurable : Configurable {
 
     private var panel: JPanel? = null
     private var apiKeyField: JPasswordField? = null
+    private var accountLabelField: JTextField? = null
     private var refreshSpinner: JSpinner? = null
     private var langCombo: JComboBox<Language>? = null
     private var notifySpinner: JSpinner? = null
@@ -50,9 +51,10 @@ class ClaudeSettingsConfigurable : Configurable {
 
     override fun createComponent(): JComponent {
         val s = ClaudeSettings.getInstance()
-        apiKeyField   = JPasswordField(40).apply { text = s.apiKey }
-        refreshSpinner = JSpinner(SpinnerNumberModel(s.refreshIntervalSeconds, 10, 3600, 10))
-        langCombo     = JComboBox(Language.entries.toTypedArray()).apply { selectedItem = s.language }
+        apiKeyField        = JPasswordField(40).apply { text = s.apiKey }
+        accountLabelField  = JTextField(20).apply { text = s.accountLabel; toolTipText = S.accountLabelHint }
+        refreshSpinner     = JSpinner(SpinnerNumberModel(s.refreshIntervalSeconds, 10, 3600, 10))
+        langCombo          = JComboBox(Language.entries.toTypedArray()).apply { selectedItem = s.language }
 
         val content = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
@@ -108,18 +110,21 @@ class ClaudeSettingsConfigurable : Configurable {
         val s = ClaudeSettings.getInstance()
         val p = sectionPanel(S.optionsSection)
 
-        p.add(JLabel(S.refreshLabel), gbc(0, 0, top = 6))
+        p.add(JLabel(S.accountLabelField), gbc(0, 0, top = 6))
+        p.add(accountLabelField!!, gbc(1, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+
+        p.add(JLabel(S.refreshLabel), gbc(0, 1, top = 6))
         val spinRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
         spinRow.add(refreshSpinner!!)
         spinRow.add(JLabel(S.refreshUnit))
-        p.add(spinRow, gbc(1, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        p.add(spinRow, gbc(1, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
-        p.add(JLabel(S.languageLabel), gbc(0, 1, top = 6))
-        p.add(langCombo!!, gbc(1, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        p.add(JLabel(S.languageLabel), gbc(0, 2, top = 6))
+        p.add(langCombo!!, gbc(1, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
-        p.add(JLabel(S.notifyThresholdLabel), gbc(0, 2, top = 6))
+        p.add(JLabel(S.notifyThresholdLabel), gbc(0, 3, top = 6))
         notifySpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold.coerceIn(0, 100), 0, 100, 5))
-        p.add(notifySpinner!!, gbc(1, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        p.add(notifySpinner!!, gbc(1, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
         return p
     }
@@ -321,6 +326,7 @@ class ClaudeSettingsConfigurable : Configurable {
     override fun isModified(): Boolean {
         val s = ClaudeSettings.getInstance()
         return String(apiKeyField!!.password) != s.apiKey
+            || accountLabelField!!.text != s.accountLabel
             || refreshSpinner!!.value != s.refreshIntervalSeconds
             || langCombo!!.selectedItem as Language != s.language
             || notifySpinner!!.value as Int != s.notifyThreshold
@@ -338,6 +344,7 @@ class ClaudeSettingsConfigurable : Configurable {
     override fun apply() {
         val s = ClaudeSettings.getInstance()
         s.apiKey                 = String(apiKeyField!!.password)
+        s.accountLabel           = accountLabelField!!.text.trim()
         s.refreshIntervalSeconds = refreshSpinner!!.value as Int
         s.language               = langCombo!!.selectedItem as Language
         s.notifyThreshold        = notifySpinner!!.value as Int
@@ -356,9 +363,10 @@ class ClaudeSettingsConfigurable : Configurable {
     override fun reset() {
         val s = ClaudeSettings.getInstance()
         apiKeyField?.text          = s.apiKey
+        accountLabelField?.text    = s.accountLabel
         refreshSpinner?.value      = s.refreshIntervalSeconds
         langCombo?.selectedItem    = s.language
-        notifySpinner?.value        = s.notifyThreshold
+        notifySpinner?.value       = s.notifyThreshold
         showRing5h                 = s.showRing5h
         showRing7d                 = s.showRing7d
         showBar5h                  = s.showBar5h
@@ -374,7 +382,7 @@ class ClaudeSettingsConfigurable : Configurable {
     override fun disposeUIResources() {
         statusUpdateListener?.let { ClaudeApiService.getInstance().removeListener(it) }
         statusUpdateListener = null
-        panel = null; apiKeyField = null; refreshSpinner = null
+        panel = null; apiKeyField = null; accountLabelField = null; refreshSpinner = null
         langCombo = null; notifySpinner = null; statusLabel = null
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
         elementListContainer = null
