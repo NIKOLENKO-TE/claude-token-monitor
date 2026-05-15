@@ -88,14 +88,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
             // Title — dynamic for OAuth (connectionType · status · modelId), static for API key
             val titleIsComposite = data.isUnified &&
-                (data.connectionType.isNotBlank() || data.unifiedStatus.isNotBlank() || data.modelId.isNotBlank())
+                (data.connectionType.isNotBlank() || data.modelId.isNotBlank())
             g2.font = base.deriveFont(Font.BOLD, if (titleIsComposite) 10f else 12f)
             val titleFm = g2.fontMetrics
             g2.color = fg
             val title = if (titleIsComposite) {
                 listOfNotNull(
                     data.connectionType.takeIf { it.isNotBlank() },
-                    data.unifiedStatus.replace("_", " ").takeIf { it.isNotBlank() },
                     data.modelId.takeIf { it.isNotBlank() }
                 ).joinToString(" · ")
             } else if (data.isUnified) S.popupTitleOAuth else S.popupTitleApiKey

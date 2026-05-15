@@ -34,6 +34,7 @@ object WidgetRenderer {
     const val BAR_H = 8
     const val BAR_GAP = 3
     const val TEXT_W = 34
+    const val DOT_D = 6
 
     fun drawRing(g: Graphics2D, cx: Int, cy: Int, d: Int, stroke: Float, fill: Float, color: Color) {
         val inset = (stroke / 2f + 0.5f).toInt()
@@ -41,7 +42,7 @@ object WidgetRenderer {
         val x = cx + inset
         val y = cy - d / 2 + inset
         g.stroke = BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.color = Color(128, 128, 128, 55)
+        g.color = Color(color.red, color.green, color.blue, 38)
         g.drawOval(x, y, od, od)
         if (fill > 0.005f) {
             g.color = color
@@ -54,8 +55,14 @@ object WidgetRenderer {
         g.fillRoundRect(x, y, w, h, h, h)
         if (fill > 0.01f) {
             val fw = (w * fill).toInt().coerceAtLeast(h)
-            g.color = color
+            val bright = Color(
+                (color.red   + (255 - color.red)   * 0.4f).toInt().coerceIn(0, 255),
+                (color.green + (255 - color.green) * 0.4f).toInt().coerceIn(0, 255),
+                (color.blue  + (255 - color.blue)  * 0.4f).toInt().coerceIn(0, 255)
+            )
+            g.paint = GradientPaint(x.toFloat(), y.toFloat(), bright, x.toFloat(), (y + h).toFloat(), color)
             g.fillRoundRect(x, y, fw, h, h, h)
+            g.paint = color
         }
     }
 
@@ -212,7 +219,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     override fun getPreferredSize(): Dimension {
         val s = ClaudeSettings.getInstance()
-        var w = insets.left + insets.right
+        var w = insets.left + insets.right + WidgetRenderer.DOT_D + 4
         for (id in s.elementOrder) {
             when (id) {
                 "ring5h" -> if (s.showRing5h) w += WidgetRenderer.D + WidgetRenderer.GAP
@@ -237,11 +244,24 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         val data  = ClaudeApiService.getInstance().lastData
         val cy    = height / 2
         var x     = insets.left
+        val dim   = Color(100, 100, 100)
+
+        // Status dot
+        val dotColor = when {
+            data.error != null -> Color(0xEF4444)
+            data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
+            data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
+                WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
+            else -> dim
+        }
+        g2.color = dotColor
+        g2.fillOval(x, cy - WidgetRenderer.DOT_D / 2, WidgetRenderer.DOT_D, WidgetRenderer.DOT_D)
+        x += WidgetRenderer.DOT_D + 4
+
         val onlyOneBar = s.showBar5h xor s.showBar7d
         val barH  = if (onlyOneBar) WidgetRenderer.BAR_H * 2 else WidgetRenderer.BAR_H
         val bar1y = if (onlyOneBar) cy - barH / 2 else cy - WidgetRenderer.BAR_H - WidgetRenderer.BAR_GAP / 2
         val bar2y = if (onlyOneBar) cy - barH / 2 else cy + WidgetRenderer.BAR_GAP / 2
-        val dim   = Color(100, 100, 100)
 
         for (id in s.elementOrder) {
             when (id) {
@@ -318,7 +338,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 else -> "…"
             }
             StatusTextFormat.TOKENS -> when {
-                data.isUnified -> "${(data.unified5hUtilization * 100).toInt()}%"
+                data.isUnified -> "—"
                 data.tokensRemaining >= 0 -> data.formatCount(data.tokensRemaining)
                 else -> "…"
             }
