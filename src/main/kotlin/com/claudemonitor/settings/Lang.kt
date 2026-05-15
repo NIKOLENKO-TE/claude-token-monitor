@@ -90,21 +90,21 @@ object S {
         Language.EN ->
             "<html><b>Recommended: OAuth token from Claude Code (Pro)</b><br>" +
             "If Claude Code is installed, your token is already on disk. Click below to load it.<br>" +
-            "Format: <code>sk-ant-oat01-...</code> — valid for ~20 days, then auto-refreshed.<br><br>" +
+            "Format: <code>sk-ant-oat01-...</code> - valid for ~20 days, then auto-refreshed.<br><br>" +
             "<b>Alternative: Standard API key (requires credits)</b><br>" +
             "Create a key at <b>console.anthropic.com/settings/keys</b>. " +
             "Format: <code>sk-ant-api03-...</code></html>"
         Language.UK ->
             "<html><b>Рекомендовано: OAuth-токен з Claude Code (Pro)</b><br>" +
             "Якщо Claude Code встановлено — токен вже є на диску. Натисніть нижче для завантаження.<br>" +
-            "Формат: <code>sk-ant-oat01-...</code> — дійсний ~20 днів, після чого оновлюється автоматично.<br><br>" +
+            "Формат: <code>sk-ant-oat01-...</code> - дійсний ~20 днів, після чого оновлюється автоматично.<br><br>" +
             "<b>Альтернатива: стандартний API-ключ (потрібні кредити)</b><br>" +
             "Створіть ключ на <b>console.anthropic.com/settings/keys</b>. " +
             "Формат: <code>sk-ant-api03-...</code></html>"
         Language.DE ->
             "<html><b>Empfohlen: OAuth-Token von Claude Code (Pro)</b><br>" +
             "Wenn Claude Code installiert ist, befindet sich Ihr Token bereits auf der Festplatte. Klicken Sie unten, um es zu laden.<br>" +
-            "Format: <code>sk-ant-oat01-...</code> — gültig für ~20 Tage, dann automatisch erneuert.<br><br>" +
+            "Format: <code>sk-ant-oat01-...</code> - gültig für ~20 Tage, dann automatisch erneuert.<br><br>" +
             "<b>Alternative: Standard-API-Schlüssel (benötigt Guthaben)</b><br>" +
             "Erstellen Sie einen Schlüssel unter <b>console.anthropic.com/settings/keys</b>. " +
             "Format: <code>sk-ant-api03-...</code></html>"
@@ -125,9 +125,9 @@ object S {
         Language.DE -> "API-Schlüssel / OAuth-Token:"
     }
     val tokenStorageNote: String get() = when (l) {
-        Language.EN -> "<html><small>Stored in IDE config (~/.config/JetBrains/...) — never committed to VCS.</small></html>"
-        Language.UK -> "<html><small>Зберігається в конфігурації IDE (~/.config/JetBrains/...) — не потрапляє до VCS.</small></html>"
-        Language.DE -> "<html><small>Gespeichert in der IDE-Konfiguration (~/.config/JetBrains/...) — niemals ins VCS übernommen.</small></html>"
+        Language.EN -> "<html><small>Stored in IDE config (~/.config/JetBrains/...) - never committed to VCS.</small></html>"
+        Language.UK -> "<html><small>Зберігається в конфігурації IDE (~/.config/JetBrains/...) - не потрапляє до VCS.</small></html>"
+        Language.DE -> "<html><small>Gespeichert in der IDE-Konfiguration (~/.config/JetBrains/...) - niemals ins VCS übernommen.</small></html>"
     }
 
     // Settings — account label
