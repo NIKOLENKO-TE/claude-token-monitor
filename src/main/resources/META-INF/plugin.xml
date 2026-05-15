@@ -54,6 +54,15 @@
                   topic="com.intellij.ide.plugins.DynamicPluginListener"/>
     </applicationListeners>
 
+    <actions>
+        <action id="ClaudeTokenMonitor.ShowPopup"
+                class="com.claudemonitor.actions.ClaudeShowPopupAction"
+                text="Show Claude Token Stats"
+                description="Show current Claude API token usage popup">
+            <keyboard-shortcut keymap="$default" first-keystroke="alt shift C"/>
+        </action>
+    </actions>
+
     <extensions defaultExtensionNs="com.intellij">
         <notificationGroup id="Claude Token Monitor"
                            displayType="BALLOON"

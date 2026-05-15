@@ -24,7 +24,8 @@ class ClaudeSettingsConfigurable : Configurable {
     private var accountLabelField: JTextField? = null
     private var refreshSpinner: JSpinner? = null
     private var langCombo: JComboBox<Language>? = null
-    private var notifySpinner: JSpinner? = null
+    private var notify5hSpinner: JSpinner? = null
+    private var notify7dSpinner: JSpinner? = null
     private var statusLabel: JLabel? = null
     private var statusUpdateListener: (() -> Unit)? = null
 
@@ -33,6 +34,9 @@ class ClaudeSettingsConfigurable : Configurable {
     private var colorLowPanel: ColorPanel? = null
     private var colorMidPanel: ColorPanel? = null
     private var colorHighPanel: ColorPanel? = null
+    private var thresholdLowMidSpinner: JSpinner? = null
+    private var thresholdMidHighSpinner: JSpinner? = null
+    private var textFormatCombo: JComboBox<StatusTextFormat>? = null
     private var elementListContainer: JPanel? = null
     private var showRing5h = true
     private var showRing7d = true
@@ -122,9 +126,19 @@ class ClaudeSettingsConfigurable : Configurable {
         p.add(JLabel(S.languageLabel), gbc(0, 2, top = 6))
         p.add(langCombo!!, gbc(1, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
-        p.add(JLabel(S.notifyThresholdLabel), gbc(0, 3, top = 6))
-        notifySpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold.coerceIn(0, 100), 0, 100, 5))
-        p.add(notifySpinner!!, gbc(1, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        p.add(JLabel(S.notifyThreshold5hLabel), gbc(0, 3, top = 6))
+        notify5hSpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold5h.coerceIn(0, 100), 0, 100, 5))
+        val row5h = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
+        row5h.add(notify5hSpinner!!)
+        row5h.add(JLabel("%"))
+        p.add(row5h, gbc(1, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+
+        p.add(JLabel(S.notifyThreshold7dLabel), gbc(0, 4, top = 6))
+        notify7dSpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold7d.coerceIn(0, 100), 0, 100, 5))
+        val row7d = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
+        row7d.add(notify7dSpinner!!)
+        row7d.add(JLabel("%"))
+        p.add(row7d, gbc(1, 4, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
         return p
     }
@@ -147,14 +161,16 @@ class ClaudeSettingsConfigurable : Configurable {
 
         // Preview
         previewPanel = WidgetPreviewPanel().apply {
-            this.showRing5h  = this@ClaudeSettingsConfigurable.showRing5h
-            this.showRing7d  = this@ClaudeSettingsConfigurable.showRing7d
-            this.showBar5h   = this@ClaudeSettingsConfigurable.showBar5h
-            this.showBar7d   = this@ClaudeSettingsConfigurable.showBar7d
-            this.elementOrder = this@ClaudeSettingsConfigurable.elementRows.toMutableList()
-            this.colorLow    = s.colorLow
-            this.colorMid    = s.colorMid
-            this.colorHigh   = s.colorHigh
+            this.showRing5h        = this@ClaudeSettingsConfigurable.showRing5h
+            this.showRing7d        = this@ClaudeSettingsConfigurable.showRing7d
+            this.showBar5h         = this@ClaudeSettingsConfigurable.showBar5h
+            this.showBar7d         = this@ClaudeSettingsConfigurable.showBar7d
+            this.elementOrder      = this@ClaudeSettingsConfigurable.elementRows.toMutableList()
+            this.colorLow          = s.colorLow
+            this.colorMid          = s.colorMid
+            this.colorHigh         = s.colorHigh
+            this.thresholdLowMid   = s.thresholdLowMid
+            this.thresholdMidHigh  = s.thresholdMidHigh
             border = BorderFactory.createLineBorder(Color(128, 128, 128, 80), 1, true)
             alignmentX = Component.LEFT_ALIGNMENT
         }
@@ -183,13 +199,23 @@ class ClaudeSettingsConfigurable : Configurable {
         rebuildElementList()
         p.add(elementListContainer!!)
 
-        // Token text checkbox
+        // Token text checkbox + format combo
         val showTextCb = JCheckBox(S.showTextLabel, showStatusText)
-        showTextCb.addActionListener { showStatusText = showTextCb.isSelected; updatePreview() }
-        val showTextRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+        textFormatCombo = JComboBox(StatusTextFormat.entries.toTypedArray()).apply {
+            selectedItem  = s.textFormat
+            isEnabled     = showStatusText
+        }
+        showTextCb.addActionListener {
+            showStatusText = showTextCb.isSelected
+            textFormatCombo?.isEnabled = showStatusText
+            updatePreview()
+        }
+        textFormatCombo!!.addActionListener { updatePreview() }
+        val showTextRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply {
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
             add(showTextCb)
+            add(textFormatCombo!!)
         }
         p.add(showTextRow)
 
@@ -207,7 +233,28 @@ class ClaudeSettingsConfigurable : Configurable {
         }
         p.add(colorRow)
 
+        // Color threshold spinners
+        thresholdLowMidSpinner  = JSpinner(SpinnerNumberModel(s.thresholdLowMid.coerceIn(1, 99), 1, 99, 5))
+        thresholdMidHighSpinner = JSpinner(SpinnerNumberModel(s.thresholdMidHigh.coerceIn(2, 100), 2, 100, 5))
+        thresholdLowMidSpinner!!.addChangeListener  { enforceThrOrder(); updatePreview() }
+        thresholdMidHighSpinner!!.addChangeListener { enforceThrOrder(); updatePreview() }
+
+        val thrRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.colorThresholdsLabel))
+            add(JLabel(S.thresholdLowMidLabel));  add(thresholdLowMidSpinner!!);  add(JLabel(S.thresholdUnit))
+            add(JLabel(S.thresholdMidHighLabel)); add(thresholdMidHighSpinner!!); add(JLabel(S.thresholdUnit))
+        }
+        p.add(thrRow)
+
         return p
+    }
+
+    private fun enforceThrOrder() {
+        val low  = (thresholdLowMidSpinner?.value  as? Int) ?: return
+        val high = (thresholdMidHighSpinner?.value as? Int) ?: return
+        if (low >= high) thresholdMidHighSpinner?.value = low + 1
     }
 
     private fun rebuildElementList() {
@@ -271,15 +318,17 @@ class ClaudeSettingsConfigurable : Configurable {
 
     private fun updatePreview() {
         val p = previewPanel ?: return
-        p.showRing5h    = showRing5h
-        p.showRing7d    = showRing7d
-        p.showBar5h     = showBar5h
-        p.showBar7d     = showBar7d
-        p.showStatusText = showStatusText
-        p.elementOrder  = elementRows.toMutableList()
-        p.colorLow      = colorLowPanel?.selectedColor  ?: Color(0x22C55E)
-        p.colorMid      = colorMidPanel?.selectedColor  ?: Color(0xF59E0B)
-        p.colorHigh     = colorHighPanel?.selectedColor ?: Color(0xEF4444)
+        p.showRing5h       = showRing5h
+        p.showRing7d       = showRing7d
+        p.showBar5h        = showBar5h
+        p.showBar7d        = showBar7d
+        p.showStatusText   = showStatusText
+        p.elementOrder     = elementRows.toMutableList()
+        p.colorLow         = colorLowPanel?.selectedColor  ?: Color(0x22C55E)
+        p.colorMid         = colorMidPanel?.selectedColor  ?: Color(0xF59E0B)
+        p.colorHigh        = colorHighPanel?.selectedColor ?: Color(0xEF4444)
+        p.thresholdLowMid  = (thresholdLowMidSpinner?.value  as? Int) ?: 80
+        p.thresholdMidHigh = (thresholdMidHighSpinner?.value as? Int) ?: 95
         p.refresh()
     }
 
@@ -329,7 +378,11 @@ class ClaudeSettingsConfigurable : Configurable {
             || accountLabelField!!.text != s.accountLabel
             || refreshSpinner!!.value != s.refreshIntervalSeconds
             || langCombo!!.selectedItem as Language != s.language
-            || notifySpinner!!.value as Int != s.notifyThreshold
+            || notify5hSpinner!!.value as Int != s.notifyThreshold5h
+            || notify7dSpinner!!.value as Int != s.notifyThreshold7d
+            || textFormatCombo!!.selectedItem as StatusTextFormat != s.textFormat
+            || (thresholdLowMidSpinner?.value  as? Int) != s.thresholdLowMid
+            || (thresholdMidHighSpinner?.value as? Int) != s.thresholdMidHigh
             || showRing5h    != s.showRing5h
             || showRing7d    != s.showRing7d
             || showBar5h     != s.showBar5h
@@ -347,7 +400,11 @@ class ClaudeSettingsConfigurable : Configurable {
         s.accountLabel           = accountLabelField!!.text.trim()
         s.refreshIntervalSeconds = refreshSpinner!!.value as Int
         s.language               = langCombo!!.selectedItem as Language
-        s.notifyThreshold        = notifySpinner!!.value as Int
+        s.notifyThreshold5h      = notify5hSpinner!!.value as Int
+        s.notifyThreshold7d      = notify7dSpinner!!.value as Int
+        s.textFormat             = textFormatCombo!!.selectedItem as StatusTextFormat
+        (thresholdLowMidSpinner?.value  as? Int)?.let { s.thresholdLowMid  = it }
+        (thresholdMidHighSpinner?.value as? Int)?.let { s.thresholdMidHigh = it }
         s.showRing5h             = showRing5h
         s.showRing7d             = showRing7d
         s.showBar5h              = showBar5h
@@ -362,29 +419,35 @@ class ClaudeSettingsConfigurable : Configurable {
 
     override fun reset() {
         val s = ClaudeSettings.getInstance()
-        apiKeyField?.text          = s.apiKey
-        accountLabelField?.text    = s.accountLabel
-        refreshSpinner?.value      = s.refreshIntervalSeconds
-        langCombo?.selectedItem    = s.language
-        notifySpinner?.value       = s.notifyThreshold
-        showRing5h                 = s.showRing5h
-        showRing7d                 = s.showRing7d
-        showBar5h                  = s.showBar5h
-        showBar7d                  = s.showBar7d
-        showStatusText             = s.showStatusText
-        elementRows                = s.elementOrder.toMutableList()
+        apiKeyField?.text             = s.apiKey
+        accountLabelField?.text       = s.accountLabel
+        refreshSpinner?.value         = s.refreshIntervalSeconds
+        langCombo?.selectedItem       = s.language
+        notify5hSpinner?.value        = s.notifyThreshold5h
+        notify7dSpinner?.value        = s.notifyThreshold7d
+        textFormatCombo?.selectedItem = s.textFormat
+        thresholdLowMidSpinner?.value  = s.thresholdLowMid
+        thresholdMidHighSpinner?.value = s.thresholdMidHigh
+        showRing5h                    = s.showRing5h
+        showRing7d                    = s.showRing7d
+        showBar5h                     = s.showBar5h
+        showBar7d                     = s.showBar7d
+        showStatusText                = s.showStatusText
+        elementRows                   = s.elementOrder.toMutableList()
         colorLowPanel?.selectedColor  = s.colorLow
         colorMidPanel?.selectedColor  = s.colorMid
         colorHighPanel?.selectedColor = s.colorHigh
         rebuildElementList()
+        textFormatCombo?.isEnabled    = showStatusText
     }
 
     override fun disposeUIResources() {
         statusUpdateListener?.let { ClaudeApiService.getInstance().removeListener(it) }
         statusUpdateListener = null
         panel = null; apiKeyField = null; accountLabelField = null; refreshSpinner = null
-        langCombo = null; notifySpinner = null; statusLabel = null
+        langCombo = null; notify5hSpinner = null; notify7dSpinner = null; statusLabel = null
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
+        thresholdLowMidSpinner = null; thresholdMidHighSpinner = null; textFormatCombo = null
         elementListContainer = null
     }
 

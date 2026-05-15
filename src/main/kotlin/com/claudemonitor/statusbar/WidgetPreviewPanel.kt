@@ -17,11 +17,13 @@ class WidgetPreviewPanel : JPanel() {
     var colorLow  = Color(0x22C55E)
     var colorMid  = Color(0xF59E0B)
     var colorHigh = Color(0xEF4444)
+    var thresholdLowMid  = 80
+    var thresholdMidHigh = 95
 
     // Fixed demo fill values to show all three color zones
-    private val FILL_LOW  = 0.42f   // green zone  → left ring + 5h bar
-    private val FILL_MID  = 0.87f   // orange zone → 7d bar
-    private val FILL_HIGH = 0.97f   // red zone    → right ring
+    private val FILL_LOW  = 0.42f
+    private val FILL_MID  = 0.87f
+    private val FILL_HIGH = 0.97f
 
     init {
         isOpaque = true
@@ -35,7 +37,6 @@ class WidgetPreviewPanel : JPanel() {
     }
 
     override fun paintComponent(g: Graphics) {
-        // Simulate status bar background
         val bg = JBColor(Color(0xEBEBEB), Color(0x2B2B2B))
         g.color = bg
         g.fillRect(0, 0, width, height)
@@ -51,13 +52,15 @@ class WidgetPreviewPanel : JPanel() {
         val BAR_GAP = WidgetRenderer.BAR_GAP
         val STROKE = WidgetRenderer.STROKE
 
+        val thrLow  = thresholdLowMid  / 100f
+        val thrHigh = thresholdMidHigh / 100f
+
         val cy    = height / 2
         val onlyOneBar = showBar5h xor showBar7d
         val barH  = if (onlyOneBar) BAR_H * 2 else BAR_H
         val bar1y = if (onlyOneBar) cy - barH / 2 else cy - BAR_H - BAR_GAP / 2
         val bar2y = if (onlyOneBar) cy - barH / 2 else cy + BAR_GAP / 2
 
-        // Compute total widget width to center in preview
         var totalW = 0
         for (id in elementOrder) {
             when (id) {
@@ -67,30 +70,30 @@ class WidgetPreviewPanel : JPanel() {
             }
         }
         if (showStatusText) totalW += WidgetRenderer.TEXT_W + GAP
-        if (totalW > GAP) totalW -= GAP  // trim trailing gap
+        if (totalW > GAP) totalW -= GAP
 
         var x = ((width - totalW) / 2).coerceAtLeast(4)
 
         for (id in elementOrder) {
             when (id) {
                 "ring5h" -> if (showRing5h) {
-                    val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh)
+                    val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
                     WidgetRenderer.drawRing(g2, x, cy, D, STROKE, FILL_LOW, color)
                     x += D + GAP
                 }
                 "bars" -> if (showBar5h || showBar7d) {
                     if (showBar5h) {
-                        val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh)
+                        val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
                         WidgetRenderer.drawBar(g2, x, bar1y, BAR_W, barH, FILL_LOW, color)
                     }
                     if (showBar7d) {
-                        val color = WidgetRenderer.utilizationColor(FILL_MID, colorLow, colorMid, colorHigh)
+                        val color = WidgetRenderer.utilizationColor(FILL_MID, colorLow, colorMid, colorHigh, thrLow, thrHigh)
                         WidgetRenderer.drawBar(g2, x, bar2y, BAR_W, barH, FILL_MID, color)
                     }
                     x += BAR_W + GAP
                 }
                 "ring7d" -> if (showRing7d) {
-                    val color = WidgetRenderer.utilizationColor(FILL_HIGH, colorLow, colorMid, colorHigh)
+                    val color = WidgetRenderer.utilizationColor(FILL_HIGH, colorLow, colorMid, colorHigh, thrLow, thrHigh)
                     WidgetRenderer.drawRing(g2, x, cy, D, STROKE, 1f - FILL_HIGH, color)
                     x += D + GAP
                 }
@@ -100,7 +103,7 @@ class WidgetPreviewPanel : JPanel() {
         if (showStatusText) {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
             g2.font = font.deriveFont(Font.BOLD, 10f)
-            val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh)
+            val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
             g2.color = color
             val fm = g2.fontMetrics
             g2.drawString("42%", x, cy + fm.ascent / 2 - 1)

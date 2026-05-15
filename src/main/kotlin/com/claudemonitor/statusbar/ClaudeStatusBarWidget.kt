@@ -4,6 +4,8 @@ import com.claudemonitor.model.TokenUsageData
 import com.claudemonitor.services.ClaudeApiService
 import com.claudemonitor.settings.ClaudeSettings
 import com.claudemonitor.settings.ClaudeSettingsConfigurable
+import com.claudemonitor.settings.S
+import com.claudemonitor.settings.StatusTextFormat
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopup
@@ -15,8 +17,10 @@ import com.intellij.util.ui.JBUI
 import java.awt.*
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.time.Instant
 import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.JPopupMenu
 import javax.swing.SwingUtilities
 import javax.swing.Timer
 import java.awt.Font
@@ -55,10 +59,23 @@ object WidgetRenderer {
         }
     }
 
-    fun utilizationColor(u: Float, colorLow: Color, colorMid: Color, colorHigh: Color): Color = when {
-        u < 0.8f  -> colorLow
-        u < 0.95f -> lerp(colorLow, colorMid, (u - 0.8f) / 0.15f)
-        else      -> lerp(colorMid, colorHigh, ((u - 0.95f) / 0.05f).coerceIn(0f, 1f))
+    // 4-param version — reads thresholds from settings
+    fun utilizationColor(u: Float, colorLow: Color, colorMid: Color, colorHigh: Color): Color {
+        val s = ClaudeSettings.getInstance()
+        return utilizationColor(u, colorLow, colorMid, colorHigh, s.thresholdLowMid / 100f, s.thresholdMidHigh / 100f)
+    }
+
+    // 6-param version — explicit thresholds (used by WidgetPreviewPanel for live preview)
+    fun utilizationColor(
+        u: Float, colorLow: Color, colorMid: Color, colorHigh: Color,
+        thrLow: Float, thrHigh: Float
+    ): Color {
+        val safeHigh = thrHigh.coerceAtLeast(thrLow + 0.01f)
+        return when {
+            u < thrLow   -> colorLow
+            u < safeHigh -> lerp(colorLow, colorMid, (u - thrLow) / (safeHigh - thrLow))
+            else         -> lerp(colorMid, colorHigh, ((u - safeHigh) / (1f - safeHigh).coerceAtLeast(0.01f)).coerceIn(0f, 1f))
+        }
     }
 
     fun lerp(a: Color, b: Color, t: Float) = Color(
@@ -143,8 +160,12 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
         addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
-                ShowSettingsUtil.getInstance()
-                    .showSettingsDialog(project, ClaudeSettingsConfigurable::class.java)
+                if (SwingUtilities.isRightMouseButton(e)) {
+                    showContextMenu(e)
+                } else {
+                    ShowSettingsUtil.getInstance()
+                        .showSettingsDialog(project, ClaudeSettingsConfigurable::class.java)
+                }
             }
             override fun mouseEntered(e: MouseEvent) {
                 hideDelay.stop()
@@ -154,6 +175,21 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 hideDelay.restart()
             }
         })
+    }
+
+    private fun showContextMenu(e: MouseEvent) {
+        val menu = JPopupMenu()
+        val refreshItem = javax.swing.JMenuItem(S.refreshNowMenuItem)
+        refreshItem.addActionListener { ClaudeApiService.getInstance().fetchNow() }
+        menu.add(refreshItem)
+        menu.addSeparator()
+        val settingsItem = javax.swing.JMenuItem(S.openSettings)
+        settingsItem.addActionListener {
+            ShowSettingsUtil.getInstance()
+                .showSettingsDialog(project, ClaudeSettingsConfigurable::class.java)
+        }
+        menu.add(settingsItem)
+        menu.show(this, e.x, e.y)
     }
 
     private fun showHoverPopup() {
@@ -254,12 +290,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         }
 
         if (s.showStatusText) {
-            val text = when {
-                data.error != null -> "!"
-                data.isUnified -> "${(data.unified5hUtilization * 100).toInt()}%"
-                data.tokensRemaining >= 0 -> data.formatCount(data.tokensRemaining)
-                else -> "…"
-            }
+            val text = formatStatusText(data, s.textFormat)
             val color = when {
                 data.error != null -> Color(0xEF4444)
                 data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
@@ -276,4 +307,40 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
         g2.dispose()
     }
+
+    private fun formatStatusText(data: TokenUsageData, fmt: StatusTextFormat): String {
+        if (data.error != null) return "!"
+        return when (fmt) {
+            StatusTextFormat.PERCENT -> when {
+                data.isUnified -> "${(data.unified5hUtilization * 100).toInt()}%"
+                data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
+                    "${((1f - data.tokensRemaining.toFloat() / data.tokensLimit) * 100).toInt()}%"
+                else -> "…"
+            }
+            StatusTextFormat.TOKENS -> when {
+                data.isUnified -> "${(data.unified5hUtilization * 100).toInt()}%"
+                data.tokensRemaining >= 0 -> data.formatCount(data.tokensRemaining)
+                else -> "…"
+            }
+            StatusTextFormat.RESET_TIME -> {
+                val epoch = when {
+                    data.isUnified && data.unified5hReset > 0 -> data.unified5hReset
+                    data.tokensReset.isNotBlank() -> parseIsoEpoch(data.tokensReset)
+                    else -> -1L
+                }
+                if (epoch > 0) {
+                    val diff = epoch - System.currentTimeMillis() / 1000
+                    if (diff > 0) {
+                        val h = diff / 3600
+                        val m = (diff % 3600) / 60
+                        if (h > 0) "${h}h" else "${m}m"
+                    } else "—"
+                } else "…"
+            }
+        }
+    }
+
+    private fun parseIsoEpoch(iso: String): Long = try {
+        Instant.parse(iso).epochSecond
+    } catch (_: Exception) { -1L }
 }

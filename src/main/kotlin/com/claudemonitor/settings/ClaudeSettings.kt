@@ -7,6 +7,15 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import java.awt.Color
 
+enum class StatusTextFormat {
+    PERCENT, TOKENS, RESET_TIME;
+    override fun toString(): String = when (this) {
+        PERCENT    -> S.textFormatPercent
+        TOKENS     -> S.textFormatTokens
+        RESET_TIME -> S.textFormatResetTime
+    }
+}
+
 @State(name = "ClaudeSettings", storages = [Storage("claude-token-monitor.xml")])
 @Service(Service.Level.APP)
 class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
@@ -26,6 +35,12 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var colorHigh: Int = 0xEF4444,
         var showStatusText: Boolean = false,
         var notifyThreshold: Int = 0,
+        var notifyThreshold5h: Int = 0,
+        var notifyThreshold7d: Int = 0,
+        var textFormat: String = StatusTextFormat.PERCENT.name,
+        var thresholdLowMid: Int = 80,
+        var thresholdMidHigh: Int = 95,
+        var historyData: String = "",
     )
 
     private var myState = State()
@@ -86,8 +101,38 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         get() = myState.notifyThreshold
         set(value) { myState.notifyThreshold = value }
 
+    var notifyThreshold5h: Int
+        get() = myState.notifyThreshold5h
+        set(value) { myState.notifyThreshold5h = value }
+
+    var notifyThreshold7d: Int
+        get() = myState.notifyThreshold7d
+        set(value) { myState.notifyThreshold7d = value }
+
+    var textFormat: StatusTextFormat
+        get() = StatusTextFormat.entries.find { it.name == myState.textFormat } ?: StatusTextFormat.PERCENT
+        set(value) { myState.textFormat = value.name }
+
+    var thresholdLowMid: Int
+        get() = myState.thresholdLowMid
+        set(value) { myState.thresholdLowMid = value }
+
+    var thresholdMidHigh: Int
+        get() = myState.thresholdMidHigh
+        set(value) { myState.thresholdMidHigh = value }
+
+    var historyData: String
+        get() = myState.historyData
+        set(value) { myState.historyData = value }
+
     override fun getState(): State = myState
-    override fun loadState(state: State) { myState = state }
+    override fun loadState(state: State) {
+        myState = state
+        // Migrate legacy single threshold to the new per-window fields
+        if (myState.notifyThreshold5h == 0 && myState.notifyThreshold > 0) {
+            myState.notifyThreshold5h = myState.notifyThreshold
+        }
+    }
 
     companion object {
         fun getInstance(): ClaudeSettings =

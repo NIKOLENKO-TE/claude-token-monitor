@@ -239,19 +239,19 @@ object S {
         Language.DE -> "Elemente:"
     }
     val colorLowLabel: String get() = when (l) {
-        Language.EN -> "Low (< 80%):"
-        Language.UK -> "Низьке (< 80%):"
-        Language.DE -> "Niedrig (< 80%):"
+        Language.EN -> "Low color:"
+        Language.UK -> "Колір низького:"
+        Language.DE -> "Niedrig-Farbe:"
     }
     val colorMidLabel: String get() = when (l) {
-        Language.EN -> "Mid (80–95%):"
-        Language.UK -> "Середнє (80–95%):"
-        Language.DE -> "Mittel (80–95%):"
+        Language.EN -> "Mid color:"
+        Language.UK -> "Колір середнього:"
+        Language.DE -> "Mittel-Farbe:"
     }
     val colorHighLabel: String get() = when (l) {
-        Language.EN -> "High (> 95%):"
-        Language.UK -> "Високе (> 95%):"
-        Language.DE -> "Hoch (> 95%):"
+        Language.EN -> "High color:"
+        Language.UK -> "Колір високого:"
+        Language.DE -> "Hoch-Farbe:"
     }
     val ring5hLabel: String get() = when (l) {
         Language.EN -> "Ring (5h)"; Language.UK -> "Кільце (5г)"; Language.DE -> "Ring (5h)"
@@ -282,6 +282,70 @@ object S {
         Language.DE -> "Token-Text anzeigen"
     }
 
+    // Feature 7 — text format options
+    val textFormatPercent: String get() = when (l) {
+        Language.EN -> "Percent"; Language.UK -> "Відсоток"; Language.DE -> "Prozent"
+    }
+    val textFormatTokens: String get() = when (l) {
+        Language.EN -> "Tokens"; Language.UK -> "Токени"; Language.DE -> "Token"
+    }
+    val textFormatResetTime: String get() = when (l) {
+        Language.EN -> "Reset time"; Language.UK -> "Час скидання"; Language.DE -> "Reset-Zeit"
+    }
+
+    // Feature 8 — configurable color thresholds
+    val colorThresholdsLabel: String get() = when (l) {
+        Language.EN -> "Color boundaries:"
+        Language.UK -> "Межі кольорів:"
+        Language.DE -> "Farbgrenzen:"
+    }
+    val thresholdLowMidLabel: String get() = when (l) {
+        Language.EN -> "Low→Mid:"; Language.UK -> "Низьке→Середнє:"; Language.DE -> "Niedrig→Mittel:"
+    }
+    val thresholdMidHighLabel: String get() = when (l) {
+        Language.EN -> "Mid→High:"; Language.UK -> "Середнє→Висок.:"; Language.DE -> "Mittel→Hoch:"
+    }
+    val thresholdUnit: String get() = when (l) {
+        Language.EN -> "%"; Language.UK -> "%"; Language.DE -> "%"
+    }
+
+    // Feature 6 — separate thresholds per window
+    val notifyThreshold5hLabel: String get() = when (l) {
+        Language.EN -> "Alert 5h % (0 = off):"
+        Language.UK -> "Поріг 5г % (0 = вимк.):"
+        Language.DE -> "Alarm 5h % (0 = aus):"
+    }
+    val notifyThreshold7dLabel: String get() = when (l) {
+        Language.EN -> "Alert 7d % (0 = off):"
+        Language.UK -> "Поріг 7д % (0 = вимк.):"
+        Language.DE -> "Alarm 7d % (0 = aus):"
+    }
+
+    // Feature 5 — manual refresh
+    val refreshNow: String get() = when (l) {
+        Language.EN -> "⟳ Refresh"; Language.UK -> "⟳ Оновити"; Language.DE -> "⟳ Aktualisieren"
+    }
+    val refreshNowMenuItem: String get() = when (l) {
+        Language.EN -> "Refresh Now"; Language.UK -> "Оновити зараз"; Language.DE -> "Jetzt aktualisieren"
+    }
+    val openSettings: String get() = when (l) {
+        Language.EN -> "Settings…"; Language.UK -> "Налаштування…"; Language.DE -> "Einstellungen…"
+    }
+
+    // Feature 10 — keyboard shortcut action
+    val showStatsAction: String get() = when (l) {
+        Language.EN -> "Show Claude Token Stats"
+        Language.UK -> "Показати статистику токенів Claude"
+        Language.DE -> "Claude Token-Statistik anzeigen"
+    }
+
+    // Feature 12 — startup notification
+    fun startupNotifyMsg(pct: Int, window: String): String = when (l) {
+        Language.EN -> "IDE started: $pct% of $window limit already used"
+        Language.UK -> "IDE запущено: $pct% ліміту $window вже використано"
+        Language.DE -> "IDE gestartet: $pct% des $window-Limits bereits verbraucht"
+    }
+
     // Error messages (ClaudeApiService)
     val notInitialized: String get() = when (l) {
         Language.EN -> "Not initialized"
@@ -299,12 +363,6 @@ object S {
         Language.DE -> "Netzwerkfehler"
     }
 
-    // Feature 9 — threshold notifications
-    val notifyThresholdLabel: String get() = when (l) {
-        Language.EN -> "Alert threshold % (0 = off):"
-        Language.UK -> "Поріг сповіщення % (0 = вимк.):"
-        Language.DE -> "Benachrichtigungs-Schwelle % (0 = aus):"
-    }
     fun notifyMsg(pct: Int, window: String): String = when (l) {
         Language.EN -> "$pct% of $window limit used"
         Language.UK -> "$pct% ліміту $window вичерпано"
