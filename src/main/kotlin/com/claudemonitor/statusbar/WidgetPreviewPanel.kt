@@ -14,7 +14,6 @@ class WidgetPreviewPanel : JPanel() {
     var showBar7d  = true
     var showStatusText = false
     var showDot    = true
-    var showBulb   = true
     var elementOrder = mutableListOf("ring5h", "bars", "ring7d")
     var colorLow  = Color(0x22C55E)
     var colorMid  = Color(0xF59E0B)
@@ -52,7 +51,6 @@ class WidgetPreviewPanel : JPanel() {
         val BAR_GAP = WidgetRenderer.BAR_GAP
         val STROKE = WidgetRenderer.STROKE
         val DOT_D  = WidgetRenderer.DOT_D
-        val BULB_W = WidgetRenderer.BULB_W
 
         val thrLow  = thresholdLowMid  / 100f
         val thrHigh = thresholdMidHigh / 100f
@@ -69,7 +67,6 @@ class WidgetPreviewPanel : JPanel() {
 
         // Calculate total width for centering
         var totalW = 0
-        if (showBulb) totalW += BULB_W + GAP
         if (showDot && !hasVisibleRing) totalW += DOT_D + 4
         for (id in elementOrder) {
             when (id) {
@@ -83,13 +80,6 @@ class WidgetPreviewPanel : JPanel() {
 
         var x = ((width - totalW) / 2).coerceAtLeast(4)
         var dotDrawn = false
-
-        // Bulb (leftmost)
-        if (showBulb) {
-            val bulbColor = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
-            drawStaticBulb(g2, x + BULB_W / 2, cy, bulbColor)
-            x += BULB_W + GAP
-        }
 
         // Standalone dot (if no rings)
         if (showDot && !hasVisibleRing) {
@@ -151,16 +141,4 @@ class WidgetPreviewPanel : JPanel() {
         g2.dispose()
     }
 
-    private fun drawStaticBulb(g2: Graphics2D, cx: Int, cy: Int, color: Color) {
-        val r = 3
-        val glassTop = cy - r - 2
-        g2.color = Color(color.red, color.green, color.blue, 230)
-        g2.fillOval(cx - r, glassTop, r * 2, r * 2)
-        val baseY = glassTop + r * 2 + 1
-        val savedStroke = g2.stroke
-        g2.stroke = BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g2.drawLine(cx - 3, baseY,     cx + 3, baseY)
-        g2.drawLine(cx - 2, baseY + 2, cx + 2, baseY + 2)
-        g2.stroke = savedStroke
-    }
 }

@@ -36,7 +36,6 @@ object WidgetRenderer {
     const val BAR_GAP = 3
     const val TEXT_W = 34
     const val DOT_D = 6
-    const val BULB_W = 14  // width of bulb element slot (fits glass + spinning arc)
 
     fun drawRing(g: Graphics2D, cx: Int, cy: Int, d: Int, stroke: Float, fill: Float, color: Color) {
         val inset = (stroke / 2f + 0.5f).toInt()
@@ -181,8 +180,8 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     fun stopAnimTimer() { animTimer.stop() }
 
-    // Click target for the refresh bulb
-    private var bulbClickRect: Rectangle? = null
+    // Click target for the refresh dot
+    private var dotClickRect: Rectangle? = null
 
     init {
         isOpaque = false
@@ -194,8 +193,8 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 if (SwingUtilities.isRightMouseButton(e)) {
                     showContextMenu(e)
                 } else {
-                    val br = bulbClickRect
-                    if (br != null && br.contains(e.point)) {
+                    val dr = dotClickRect
+                    if (dr != null && dr.contains(e.point)) {
                         ClaudeApiService.getInstance().fetchNow()
                     } else {
                         ShowSettingsUtil.getInstance()
@@ -249,7 +248,6 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
     override fun getPreferredSize(): Dimension {
         val s = ClaudeSettings.getInstance()
         var w = insets.left + insets.right
-        if (s.showBulb) w += WidgetRenderer.BULB_W + WidgetRenderer.GAP
         val hasVisibleRing = s.elementOrder.any {
             (it == "ring5h" && s.showRing5h) || (it == "ring7d" && s.showRing7d)
         }
@@ -279,6 +277,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         val cy    = height / 2
         var x     = insets.left
         val dim   = Color(100, 100, 100)
+        dotClickRect = null
 
         val statusColor = when {
             data.error != null -> Color(0xEF4444)
@@ -288,22 +287,13 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
             else -> dim
         }
 
-        // ── Refresh bulb (leftmost, clickable) ──────────────────────────────
-        if (s.showBulb) {
-            val bulbCx = x + WidgetRenderer.BULB_W / 2
-            bulbClickRect = Rectangle(x, 0, WidgetRenderer.BULB_W, height)
-            drawBulbIcon(g2, bulbCx, cy, statusColor)
-            x += WidgetRenderer.BULB_W + WidgetRenderer.GAP
-        } else {
-            bulbClickRect = null
-        }
-
-        // ── Standalone dot (only if no ring visible) ─────────────────────────
+        // ── Standalone dot (only if no ring visible, clickable for refresh) ──
         val hasVisibleRing = s.elementOrder.any {
             (it == "ring5h" && s.showRing5h) || (it == "ring7d" && s.showRing7d)
         }
         var dotDrawn = false
         if (s.showDot && !hasVisibleRing) {
+            dotClickRect = Rectangle(x, 0, WidgetRenderer.DOT_D + 4, height)
             drawAnimatedDot(g2, x + WidgetRenderer.DOT_D / 2, cy, statusColor)
             x += WidgetRenderer.DOT_D + 4
             dotDrawn = true
@@ -326,6 +316,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                     }
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring5hFill(data), color)
                     if (s.showDot && !dotDrawn) {
+                        if (dotClickRect == null) dotClickRect = Rectangle(x, 0, WidgetRenderer.D, height)
                         drawAnimatedDot(g2, x + WidgetRenderer.D / 2, cy, statusColor)
                         dotDrawn = true
                     }
@@ -360,6 +351,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                     }
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring7dFill(data), color)
                     if (s.showDot && !dotDrawn) {
+                        if (dotClickRect == null) dotClickRect = Rectangle(x, 0, WidgetRenderer.D, height)
                         drawAnimatedDot(g2, x + WidgetRenderer.D / 2, cy, statusColor)
                         dotDrawn = true
                     }
@@ -387,40 +379,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         g2.dispose()
     }
 
-    // ── Bulb icon: glass circle + base lines + spinning arc during fetch ─────
-    private fun drawBulbIcon(g2: Graphics2D, cx: Int, cy: Int, color: Color) {
-        val svc = ClaudeApiService.getInstance()
-        val fetching = svc.isFetching
-        val s = sin(animPhase.toDouble()).toFloat()
-
-        val alpha = if (fetching) (190 + 65 * s).toInt().coerceIn(0, 255) else 230
-        val r = 3        // glass radius
-        val glassTop = cy - r - 2
-
-        // Spinning outer arc while fetching (drawn first, behind the glass)
-        if (fetching) {
-            val arcR = r + 4
-            val startAngle = (90 - Math.toDegrees(animPhase.toDouble()) * 2.5).toInt()
-            val arcAlpha = (90 + 60 * s).toInt().coerceIn(0, 255)
-            g2.color = Color(color.red, color.green, color.blue, arcAlpha)
-            g2.stroke = BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            g2.drawArc(cx - arcR, cy - arcR - 1, arcR * 2, arcR * 2, startAngle, -260)
-        }
-
-        // Glass (filled circle)
-        g2.color = Color(color.red, color.green, color.blue, alpha)
-        g2.fillOval(cx - r, glassTop, r * 2, r * 2)
-
-        // Base lines (2 shrinking horizontal bars below the glass)
-        val baseY = glassTop + r * 2 + 1
-        val savedStroke = g2.stroke
-        g2.stroke = BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g2.drawLine(cx - 3, baseY,     cx + 3, baseY)
-        g2.drawLine(cx - 2, baseY + 2, cx + 2, baseY + 2)
-        g2.stroke = savedStroke
-    }
-
-    // ── Dot inside ring: pulses when fetching ────────────────────────────────
+    // ── Dot inside ring: pulses when fetching, clickable for refresh ─────────
     private fun drawAnimatedDot(g2: Graphics2D, cx: Int, cy: Int, color: Color) {
         val baseR = WidgetRenderer.DOT_D / 2
         if (ClaudeApiService.getInstance().isFetching) {

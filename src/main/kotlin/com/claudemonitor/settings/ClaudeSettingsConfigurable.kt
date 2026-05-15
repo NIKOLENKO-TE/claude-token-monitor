@@ -84,7 +84,6 @@ class ClaudeSettingsConfigurable : Configurable {
     private var elementListContainer: JPanel? = null
     private var showTextToggle: ToggleSwitch? = null
     private var showDotToggle: ToggleSwitch? = null
-    private var showBulbToggle: ToggleSwitch? = null
 
     private var showRing5h = true
     private var showRing7d = true
@@ -92,7 +91,6 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showBar7d  = true
     private var showStatusText = false
     private var showDot    = true
-    private var showBulb   = true
     private var elementRows = mutableListOf("ring5h", "bars", "ring7d")
 
     companion object {
@@ -203,7 +201,6 @@ class ClaudeSettingsConfigurable : Configurable {
         showBar7d     = s.showBar7d
         showStatusText = s.showStatusText
         showDot       = s.showDot
-        showBulb      = s.showBulb
         elementRows   = s.elementOrder.toMutableList()
 
         val p = JPanel()
@@ -218,7 +215,6 @@ class ClaudeSettingsConfigurable : Configurable {
             this.showBar5h         = this@ClaudeSettingsConfigurable.showBar5h
             this.showBar7d         = this@ClaudeSettingsConfigurable.showBar7d
             this.showDot           = this@ClaudeSettingsConfigurable.showDot
-            this.showBulb          = this@ClaudeSettingsConfigurable.showBulb
             this.elementOrder      = this@ClaudeSettingsConfigurable.elementRows.toMutableList()
             this.colorLow          = s.colorLow
             this.colorMid          = s.colorMid
@@ -248,26 +244,12 @@ class ClaudeSettingsConfigurable : Configurable {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
-            border = JBUI.Borders.empty(0, 6, 0, 6)
+            border = JBUI.Borders.empty(0, 0, 0, 0)
         }
         rebuildElementList()
         p.add(elementListContainer!!)
 
-        // Refresh bulb toggle
-        val bulbToggle = ToggleSwitch(showBulb).also { showBulbToggle = it }
-        bulbToggle.addChangeListener {
-            showBulb = bulbToggle.isSelected
-            updatePreview()
-        }
-        val bulbRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(bulbToggle)
-            add(JLabel(S.showBulbLabel))
-        }
-        p.add(bulbRow)
-
-        // Dot indicator toggle
+        // Dot indicator toggle (also serves as refresh — click dot in ring to refresh)
         val dotToggle = ToggleSwitch(showDot).also { showDotToggle = it }
         dotToggle.addChangeListener {
             showDot = dotToggle.isSelected
@@ -365,7 +347,7 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun buildElementRow(id: String, index: Int, total: Int): JPanel {
-        val row = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply { isOpaque = false }
+        val row = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply { isOpaque = false }
 
         when (id) {
             "ring5h" -> {
@@ -381,13 +363,12 @@ class ClaudeSettingsConfigurable : Configurable {
                 row.add(JLabel(S.ring7dLabel))
             }
             "bars" -> {
-                row.add(JLabel(S.barsLabel + ":"))
                 val toggle5h = ToggleSwitch(showBar5h)
                 val toggle7d = ToggleSwitch(showBar7d)
                 toggle5h.addChangeListener { showBar5h = toggle5h.isSelected; updatePreview() }
                 toggle7d.addChangeListener { showBar7d = toggle7d.isSelected; updatePreview() }
                 row.add(toggle5h)
-                row.add(JLabel(S.bar5hLabel))
+                row.add(JLabel("${S.barsLabel} ${S.bar5hLabel}"))
                 row.add(toggle7d)
                 row.add(JLabel(S.bar7dLabel))
             }
@@ -422,7 +403,6 @@ class ClaudeSettingsConfigurable : Configurable {
         p.showBar7d        = showBar7d
         p.showStatusText   = showStatusText
         p.showDot          = showDot
-        p.showBulb         = showBulb
         p.elementOrder     = elementRows.toMutableList()
         p.colorLow         = colorLowPanel?.selectedColor  ?: Color(0x22C55E)
         p.colorMid         = colorMidPanel?.selectedColor  ?: Color(0xF59E0B)
@@ -489,7 +469,6 @@ class ClaudeSettingsConfigurable : Configurable {
             || showBar7d     != s.showBar7d
             || showStatusText != s.showStatusText
             || showDot       != s.showDot
-            || showBulb      != s.showBulb
             || elementRows   != s.elementOrder
             || colorLowPanel?.selectedColor  != s.colorLow
             || colorMidPanel?.selectedColor  != s.colorMid
@@ -514,7 +493,6 @@ class ClaudeSettingsConfigurable : Configurable {
         s.showBar7d              = showBar7d
         s.showStatusText         = showStatusText
         s.showDot                = showDot
-        s.showBulb               = showBulb
         s.elementOrder           = elementRows.toList()
         colorLowPanel?.selectedColor?.let  { s.colorLow  = it }
         colorMidPanel?.selectedColor?.let  { s.colorMid  = it }
@@ -547,7 +525,6 @@ class ClaudeSettingsConfigurable : Configurable {
         chartHeightSpinner?.value     = s.chartHeight
         showTextToggle?.isSelected    = showStatusText
         showDotToggle?.isSelected     = showDot
-        showBulbToggle?.isSelected    = showBulb
         rebuildElementList()
         textFormatCombo?.isEnabled    = showStatusText
     }
@@ -560,7 +537,7 @@ class ClaudeSettingsConfigurable : Configurable {
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
         thresholdLowMidSpinner = null; thresholdMidHighSpinner = null; textFormatCombo = null
         chartHeightSpinner = null; elementListContainer = null
-        showTextToggle = null; showDotToggle = null; showBulbToggle = null
+        showTextToggle = null; showDotToggle = null
     }
 
     // ─────────────── Actions ───────────────
