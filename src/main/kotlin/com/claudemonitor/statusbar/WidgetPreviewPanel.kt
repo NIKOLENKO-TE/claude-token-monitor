@@ -2,6 +2,7 @@ package com.claudemonitor.statusbar
 
 import com.intellij.ui.JBColor
 import java.awt.*
+import java.awt.Font
 import javax.swing.JPanel
 
 class WidgetPreviewPanel : JPanel() {
@@ -11,6 +12,7 @@ class WidgetPreviewPanel : JPanel() {
     var showRing7d = true
     var showBar5h  = true
     var showBar7d  = true
+    var showStatusText = false
     var elementOrder = mutableListOf("ring5h", "bars", "ring7d")
     var colorLow  = Color(0x22C55E)
     var colorMid  = Color(0xF59E0B)
@@ -64,6 +66,7 @@ class WidgetPreviewPanel : JPanel() {
                 "bars"   -> if (showBar5h || showBar7d) totalW += BAR_W + GAP
             }
         }
+        if (showStatusText) totalW += WidgetRenderer.TEXT_W + GAP
         if (totalW > GAP) totalW -= GAP  // trim trailing gap
 
         var x = ((width - totalW) / 2).coerceAtLeast(4)
@@ -92,6 +95,15 @@ class WidgetPreviewPanel : JPanel() {
                     x += D + GAP
                 }
             }
+        }
+
+        if (showStatusText) {
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
+            g2.font = font.deriveFont(Font.BOLD, 10f)
+            val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh)
+            g2.color = color
+            val fm = g2.fontMetrics
+            g2.drawString("42%", x, cy + fm.ascent / 2 - 1)
         }
 
         g2.dispose()

@@ -3,6 +3,7 @@ package com.claudemonitor.settings
 import com.claudemonitor.services.ClaudeApiService
 import com.claudemonitor.statusbar.WidgetPreviewPanel
 import com.intellij.ide.BrowserUtil
+import javax.swing.SwingUtilities
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.PathManager
@@ -22,7 +23,9 @@ class ClaudeSettingsConfigurable : Configurable {
     private var apiKeyField: JPasswordField? = null
     private var refreshSpinner: JSpinner? = null
     private var langCombo: JComboBox<Language>? = null
+    private var notifySpinner: JSpinner? = null
     private var statusLabel: JLabel? = null
+    private var statusUpdateListener: (() -> Unit)? = null
 
     // Appearance section state
     private var previewPanel: WidgetPreviewPanel? = null
@@ -34,6 +37,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showRing7d = true
     private var showBar5h  = true
     private var showBar7d  = true
+    private var showStatusText = false
     private var elementRows = mutableListOf("ring5h", "bars", "ring7d")
 
     companion object {
@@ -101,6 +105,7 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun buildOptionsSection(): JPanel {
+        val s = ClaudeSettings.getInstance()
         val p = sectionPanel(S.optionsSection)
 
         p.add(JLabel(S.refreshLabel), gbc(0, 0, top = 6))
@@ -111,6 +116,11 @@ class ClaudeSettingsConfigurable : Configurable {
 
         p.add(JLabel(S.languageLabel), gbc(0, 1, top = 6))
         p.add(langCombo!!, gbc(1, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+
+        p.add(JLabel(S.notifyThresholdLabel), gbc(0, 2, top = 6))
+        notifySpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold.coerceIn(0, 100), 0, 100, 5))
+        p.add(notifySpinner!!, gbc(1, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+
         return p
     }
 
@@ -118,11 +128,12 @@ class ClaudeSettingsConfigurable : Configurable {
 
     private fun buildAppearanceSection(): JPanel {
         val s = ClaudeSettings.getInstance()
-        showRing5h   = s.showRing5h
-        showRing7d   = s.showRing7d
-        showBar5h    = s.showBar5h
-        showBar7d    = s.showBar7d
-        elementRows  = s.elementOrder.toMutableList()
+        showRing5h    = s.showRing5h
+        showRing7d    = s.showRing7d
+        showBar5h     = s.showBar5h
+        showBar7d     = s.showBar7d
+        showStatusText = s.showStatusText
+        elementRows   = s.elementOrder.toMutableList()
 
         val p = JPanel()
         p.layout = BoxLayout(p, BoxLayout.Y_AXIS)
@@ -166,6 +177,16 @@ class ClaudeSettingsConfigurable : Configurable {
         }
         rebuildElementList()
         p.add(elementListContainer!!)
+
+        // Token text checkbox
+        val showTextCb = JCheckBox(S.showTextLabel, showStatusText)
+        showTextCb.addActionListener { showStatusText = showTextCb.isSelected; updatePreview() }
+        val showTextRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(showTextCb)
+        }
+        p.add(showTextRow)
 
         // Color pickers
         colorLowPanel  = ColorPanel().apply { selectedColor = s.colorLow;  addActionListener { updatePreview() } }
@@ -245,14 +266,15 @@ class ClaudeSettingsConfigurable : Configurable {
 
     private fun updatePreview() {
         val p = previewPanel ?: return
-        p.showRing5h   = showRing5h
-        p.showRing7d   = showRing7d
-        p.showBar5h    = showBar5h
-        p.showBar7d    = showBar7d
-        p.elementOrder = elementRows.toMutableList()
-        p.colorLow     = colorLowPanel?.selectedColor  ?: Color(0x22C55E)
-        p.colorMid     = colorMidPanel?.selectedColor  ?: Color(0xF59E0B)
-        p.colorHigh    = colorHighPanel?.selectedColor ?: Color(0xEF4444)
+        p.showRing5h    = showRing5h
+        p.showRing7d    = showRing7d
+        p.showBar5h     = showBar5h
+        p.showBar7d     = showBar7d
+        p.showStatusText = showStatusText
+        p.elementOrder  = elementRows.toMutableList()
+        p.colorLow      = colorLowPanel?.selectedColor  ?: Color(0x22C55E)
+        p.colorMid      = colorMidPanel?.selectedColor  ?: Color(0xF59E0B)
+        p.colorHigh     = colorHighPanel?.selectedColor ?: Color(0xEF4444)
         p.refresh()
     }
 
@@ -260,8 +282,13 @@ class ClaudeSettingsConfigurable : Configurable {
 
     private fun buildStatusSection(): JPanel {
         val p = sectionPanel(S.statusSection)
-        val d = ClaudeApiService.getInstance().lastData
-        statusLabel = JLabel("<html>${S.currentStatus(d)}</html>")
+        statusLabel = JLabel("<html>${S.currentStatus(ClaudeApiService.getInstance().lastData)}</html>")
+        statusUpdateListener = {
+            SwingUtilities.invokeLater {
+                statusLabel?.text = "<html>${S.currentStatus(ClaudeApiService.getInstance().lastData)}</html>"
+            }
+        }
+        ClaudeApiService.getInstance().addListener(statusUpdateListener!!)
         p.add(statusLabel!!, gbc(0, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
         val btnRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply { isOpaque = false }
@@ -296,11 +323,13 @@ class ClaudeSettingsConfigurable : Configurable {
         return String(apiKeyField!!.password) != s.apiKey
             || refreshSpinner!!.value != s.refreshIntervalSeconds
             || langCombo!!.selectedItem as Language != s.language
-            || showRing5h != s.showRing5h
-            || showRing7d != s.showRing7d
-            || showBar5h  != s.showBar5h
-            || showBar7d  != s.showBar7d
-            || elementRows != s.elementOrder
+            || notifySpinner!!.value as Int != s.notifyThreshold
+            || showRing5h    != s.showRing5h
+            || showRing7d    != s.showRing7d
+            || showBar5h     != s.showBar5h
+            || showBar7d     != s.showBar7d
+            || showStatusText != s.showStatusText
+            || elementRows   != s.elementOrder
             || colorLowPanel?.selectedColor  != s.colorLow
             || colorMidPanel?.selectedColor  != s.colorMid
             || colorHighPanel?.selectedColor != s.colorHigh
@@ -311,10 +340,12 @@ class ClaudeSettingsConfigurable : Configurable {
         s.apiKey                 = String(apiKeyField!!.password)
         s.refreshIntervalSeconds = refreshSpinner!!.value as Int
         s.language               = langCombo!!.selectedItem as Language
+        s.notifyThreshold        = notifySpinner!!.value as Int
         s.showRing5h             = showRing5h
         s.showRing7d             = showRing7d
         s.showBar5h              = showBar5h
         s.showBar7d              = showBar7d
+        s.showStatusText         = showStatusText
         s.elementOrder           = elementRows.toList()
         colorLowPanel?.selectedColor?.let  { s.colorLow  = it }
         colorMidPanel?.selectedColor?.let  { s.colorMid  = it }
@@ -324,14 +355,16 @@ class ClaudeSettingsConfigurable : Configurable {
 
     override fun reset() {
         val s = ClaudeSettings.getInstance()
-        apiKeyField?.text        = s.apiKey
-        refreshSpinner?.value    = s.refreshIntervalSeconds
-        langCombo?.selectedItem  = s.language
-        showRing5h               = s.showRing5h
-        showRing7d               = s.showRing7d
-        showBar5h                = s.showBar5h
-        showBar7d                = s.showBar7d
-        elementRows              = s.elementOrder.toMutableList()
+        apiKeyField?.text          = s.apiKey
+        refreshSpinner?.value      = s.refreshIntervalSeconds
+        langCombo?.selectedItem    = s.language
+        notifySpinner?.value        = s.notifyThreshold
+        showRing5h                 = s.showRing5h
+        showRing7d                 = s.showRing7d
+        showBar5h                  = s.showBar5h
+        showBar7d                  = s.showBar7d
+        showStatusText             = s.showStatusText
+        elementRows                = s.elementOrder.toMutableList()
         colorLowPanel?.selectedColor  = s.colorLow
         colorMidPanel?.selectedColor  = s.colorMid
         colorHighPanel?.selectedColor = s.colorHigh
@@ -339,8 +372,10 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     override fun disposeUIResources() {
+        statusUpdateListener?.let { ClaudeApiService.getInstance().removeListener(it) }
+        statusUpdateListener = null
         panel = null; apiKeyField = null; refreshSpinner = null
-        langCombo = null; statusLabel = null
+        langCombo = null; notifySpinner = null; statusLabel = null
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
         elementListContainer = null
     }
@@ -366,9 +401,9 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun clearAllData() {
-        ClaudeSettings.getInstance().apply { apiKey = ""; refreshIntervalSeconds = 60 }
+        ClaudeSettings.getInstance().apply { apiKey = ""; refreshIntervalSeconds = 30 }
         apiKeyField?.text    = ""
-        refreshSpinner?.value = 60
+        refreshSpinner?.value = 30
         runCatching { File(PathManager.getOptionsPath(), "claude-token-monitor.xml").delete() }
         notify(S.settingsCleared)
     }

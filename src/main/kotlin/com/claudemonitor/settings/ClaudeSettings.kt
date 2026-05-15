@@ -23,6 +23,8 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var colorLow: Int = 0x22C55E,
         var colorMid: Int = 0xF59E0B,
         var colorHigh: Int = 0xEF4444,
+        var showStatusText: Boolean = false,
+        var notifyThreshold: Int = 0,
     )
 
     private var myState = State()
@@ -70,6 +72,14 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var colorHigh: Color
         get() = Color(myState.colorHigh)
         set(value) { myState.colorHigh = value.rgb and 0xFFFFFF }
+
+    var showStatusText: Boolean
+        get() = myState.showStatusText
+        set(value) { myState.showStatusText = value }
+
+    var notifyThreshold: Int
+        get() = myState.notifyThreshold
+        set(value) { myState.notifyThreshold = value }
 
     override fun getState(): State = myState
     override fun loadState(state: State) { myState = state }

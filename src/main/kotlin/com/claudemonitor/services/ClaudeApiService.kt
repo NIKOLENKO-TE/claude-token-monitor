@@ -2,6 +2,9 @@ package com.claudemonitor.services
 
 import com.claudemonitor.model.TokenUsageData
 import com.claudemonitor.settings.ClaudeSettings
+import com.claudemonitor.settings.S
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
@@ -14,6 +17,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+
+data class HistoryPoint(val timestamp: Long, val util5h: Float, val util7d: Float)
 
 @Service(Service.Level.APP)
 class ClaudeApiService : Disposable {
@@ -28,8 +33,18 @@ class ClaudeApiService : Disposable {
     private var scheduledFuture: ScheduledFuture<*>? = null
 
     @Volatile
-    var lastData: TokenUsageData = TokenUsageData(error = "Not initialized")
+    var lastData: TokenUsageData = TokenUsageData(error = S.notInitialized)
         private set
+
+    @Volatile private var cachedModelId: String? = null
+    @Volatile private var cachedModelList: List<String> = emptyList()
+    @Volatile private var modelCacheExpiry: Long = 0L
+
+    private val _history = ArrayDeque<HistoryPoint>()
+    val history: List<HistoryPoint> get() = synchronized(_history) { _history.toList() }
+
+    private var notified5h = false
+    private var notified7d = false
 
     private val listeners = mutableListOf<() -> Unit>()
 
@@ -47,7 +62,7 @@ class ClaudeApiService : Disposable {
     private fun fetch() {
         val apiKey = ClaudeSettings.getInstance().apiKey.trim()
         if (apiKey.isBlank()) {
-            update(TokenUsageData(error = "No API key — click to set"))
+            update(TokenUsageData(error = S.noApiKey))
             return
         }
         if (apiKey.startsWith("sk-ant-oat")) fetchOAuth(apiKey)
@@ -58,31 +73,38 @@ class ClaudeApiService : Disposable {
         try {
             val prefix = apiKey.take(16)
 
-            // Discover available models
-            val modelsReq = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.anthropic.com/v1/models"))
-                .header("x-api-key", apiKey)
-                .header("anthropic-version", "2023-06-01")
-                .GET()
-                .timeout(Duration.ofSeconds(15))
-                .build()
-            val modelsResp = httpClient.send(modelsReq, HttpResponse.BodyHandlers.ofString())
-            if (modelsResp.statusCode() != 200) {
-                update(when (modelsResp.statusCode()) {
-                    401  -> TokenUsageData(error = "Invalid API key (401)", debugInfo = "key: $prefix…")
-                    403  -> TokenUsageData(error = "Forbidden (403)", debugInfo = "key: $prefix…")
-                    else -> TokenUsageData(error = "HTTP ${modelsResp.statusCode()}", debugInfo = "key: $prefix… | ${modelsResp.body().take(120)}")
-                })
-                return
+            // Resolve model id — re-discover at most once per hour
+            val now = System.currentTimeMillis()
+            val modelId: String
+            if (cachedModelId != null && now < modelCacheExpiry) {
+                modelId = cachedModelId!!
+            } else {
+                val modelsReq = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.anthropic.com/v1/models"))
+                    .header("x-api-key", apiKey)
+                    .header("anthropic-version", "2023-06-01")
+                    .GET()
+                    .timeout(Duration.ofSeconds(15))
+                    .build()
+                val modelsResp = httpClient.send(modelsReq, HttpResponse.BodyHandlers.ofString())
+                if (modelsResp.statusCode() != 200) {
+                    update(when (modelsResp.statusCode()) {
+                        401  -> TokenUsageData(error = "Invalid API key (401)", debugInfo = "key: $prefix…")
+                        403  -> TokenUsageData(error = "Forbidden (403)", debugInfo = "key: $prefix…")
+                        else -> TokenUsageData(error = "HTTP ${modelsResp.statusCode()}", debugInfo = "key: $prefix… | ${modelsResp.body().take(120)}")
+                    })
+                    return
+                }
+                val availableIds = Regex(""""id"\s*:\s*"([^"]+)"""")
+                    .findAll(modelsResp.body()).map { it.groupValues[1] }.toList()
+                val preferred = listOf("claude-3-haiku-20240307", "claude-haiku-4-5-20251001", "claude-3-5-haiku-20241022")
+                modelId = preferred.firstOrNull { it in availableIds }
+                    ?: availableIds.lastOrNull()
+                    ?: "claude-3-haiku-20240307"
+                cachedModelId = modelId
+                cachedModelList = availableIds
+                modelCacheExpiry = now + 3_600_000L
             }
-
-            // Prefer cheapest (haiku) model; fall back to last in list (oldest)
-            val availableIds = Regex(""""id"\s*:\s*"([^"]+)"""")
-                .findAll(modelsResp.body()).map { it.groupValues[1] }.toList()
-            val preferred = listOf("claude-3-haiku-20240307", "claude-haiku-4-5-20251001", "claude-3-5-haiku-20241022")
-            val modelId = preferred.firstOrNull { it in availableIds }
-                ?: availableIds.lastOrNull()
-                ?: "claude-3-haiku-20240307"
 
             // Send minimal message to get rate-limit headers
             val body = """{"model":"$modelId","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}"""
@@ -109,7 +131,7 @@ class ClaudeApiService : Disposable {
                         requestsRemaining = header("anthropic-ratelimit-requests-remaining"),
                         requestsLimit     = header("anthropic-ratelimit-requests-limit"),
                         tokensReset       = h.firstValue("anthropic-ratelimit-tokens-reset").orElse(""),
-                        debugInfo         = "API key | HTTP ${response.statusCode()} | model: $modelId | key: $prefix… | models: ${availableIds.take(3)}"
+                        debugInfo         = "API key | HTTP ${response.statusCode()} | model: $modelId | key: $prefix… | models: ${cachedModelList.take(3)}"
                     )
                     400  -> {
                         val body = response.body()
@@ -123,7 +145,7 @@ class ClaudeApiService : Disposable {
                 }
             )
         } catch (e: Exception) {
-            update(TokenUsageData(error = (e.message ?: "Network error").take(50)))
+            update(TokenUsageData(error = (e.message ?: S.networkError).take(50)))
         }
     }
 
@@ -159,20 +181,77 @@ class ClaudeApiService : Disposable {
                         unified7dReset       = lng("anthropic-ratelimit-unified-7d-reset"),
                         debugInfo            = "OAuth mode | HTTP ${response.statusCode()} | 5h=$u5h 7d=$u7d | key: $prefix…"
                     )
-                    401  -> TokenUsageData(error = "OAuth token expired (401)", debugInfo = "key: $prefix…")
+                    401  -> TokenUsageData(error = S.oauthTokenExpired, debugInfo = "key: $prefix…")
                     403  -> TokenUsageData(error = "Forbidden (403)", debugInfo = "key: $prefix…")
                     else -> TokenUsageData(error = "HTTP ${response.statusCode()}", debugInfo = "key: $prefix…")
                 }
             )
         } catch (e: Exception) {
-            update(TokenUsageData(error = (e.message ?: "Network error").take(50)))
+            update(TokenUsageData(error = (e.message ?: S.networkError).take(50)))
         }
     }
 
     private fun update(data: TokenUsageData) {
         lastData = data
+        trackHistory(data)
+        checkThresholds(data)
         val snapshot = synchronized(listeners) { listeners.toList() }
         snapshot.forEach { it() }
+    }
+
+    private fun trackHistory(data: TokenUsageData) {
+        if (data.error != null) return
+        val u5h: Float
+        val u7d: Float
+        when {
+            data.isUnified -> {
+                u5h = data.unified5hUtilization.toFloat().coerceIn(0f, 1f)
+                u7d = data.unified7dUtilization.toFloat().coerceIn(0f, 1f)
+            }
+            data.tokensRemaining >= 0 && data.tokensLimit > 0 -> {
+                u5h = (1f - data.tokensRemaining.toFloat() / data.tokensLimit).coerceIn(0f, 1f)
+                u7d = 0f
+            }
+            else -> return
+        }
+        synchronized(_history) {
+            _history.addLast(HistoryPoint(System.currentTimeMillis(), u5h, u7d))
+            while (_history.size > 30) _history.removeFirst()
+        }
+    }
+
+    private fun checkThresholds(data: TokenUsageData) {
+        val thr = ClaudeSettings.getInstance().notifyThreshold
+        if (thr <= 0 || data.error != null) {
+            notified5h = false; notified7d = false
+            return
+        }
+        val t = thr / 100f
+        val u5h = when {
+            data.isUnified -> data.unified5hUtilization.toFloat()
+            data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
+                1f - data.tokensRemaining.toFloat() / data.tokensLimit
+            else -> -1f
+        }
+        val u7d = if (data.isUnified) data.unified7dUtilization.toFloat() else -1f
+        if (u5h in 0f..1f) {
+            if (u5h >= t && !notified5h) { notified5h = true; fireNotification(u5h, "5h") }
+            else if (u5h < t) notified5h = false
+        }
+        if (u7d in 0f..1f) {
+            if (u7d >= t && !notified7d) { notified7d = true; fireNotification(u7d, "7d") }
+            else if (u7d < t) notified7d = false
+        }
+    }
+
+    private fun fireNotification(util: Float, window: String) {
+        val msg = S.notifyMsg((util * 100).toInt(), window)
+        ApplicationManager.getApplication().invokeLater {
+            NotificationGroupManager.getInstance()
+                .getNotificationGroup("Claude Token Monitor")
+                ?.createNotification("Claude Token Monitor", msg, NotificationType.WARNING)
+                ?.notify(null)
+        }
     }
 
     override fun dispose() {

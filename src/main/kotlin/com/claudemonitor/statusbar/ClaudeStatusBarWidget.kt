@@ -19,6 +19,7 @@ import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
 import javax.swing.Timer
+import java.awt.Font
 
 // Shared drawing utilities used by status bar widget and settings preview
 object WidgetRenderer {
@@ -28,6 +29,7 @@ object WidgetRenderer {
     const val BAR_W = 70
     const val BAR_H = 8
     const val BAR_GAP = 3
+    const val TEXT_W = 34
 
     fun drawRing(g: Graphics2D, cx: Int, cy: Int, d: Int, stroke: Float, fill: Float, color: Color) {
         val inset = (stroke / 2f + 0.5f).toInt()
@@ -182,6 +184,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 "bars"   -> if (s.showBar5h || s.showBar7d) w += WidgetRenderer.BAR_W + WidgetRenderer.GAP
             }
         }
+        if (s.showStatusText) w += WidgetRenderer.TEXT_W + WidgetRenderer.GAP
         return Dimension(w, super.getPreferredSize().height)
     }
 
@@ -249,6 +252,28 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 }
             }
         }
+
+        if (s.showStatusText) {
+            val text = when {
+                data.error != null -> "!"
+                data.isUnified -> "${(data.unified5hUtilization * 100).toInt()}%"
+                data.tokensRemaining >= 0 -> data.formatCount(data.tokensRemaining)
+                else -> "…"
+            }
+            val color = when {
+                data.error != null -> Color(0xEF4444)
+                data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
+                data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
+                    WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
+                else -> dim
+            }
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
+            g2.font = font.deriveFont(Font.BOLD, 10f)
+            g2.color = color
+            val fm = g2.fontMetrics
+            g2.drawString(text, x, cy + fm.ascent / 2 - 1)
+        }
+
         g2.dispose()
     }
 }

@@ -166,7 +166,8 @@ object S {
             Language.DE -> "Fehler: ${d.error}"
         }
         d.isUnified -> when (l) {
-            Language.EN, Language.UK -> "OAuth | 5h: ${d.formatUtilization(d.unified5hUtilization)} | 7d: ${d.formatUtilization(d.unified7dUtilization)}"
+            Language.EN -> "OAuth | 5h: ${d.formatUtilization(d.unified5hUtilization)} | 7d: ${d.formatUtilization(d.unified7dUtilization)}"
+            Language.UK -> "OAuth | 5г: ${d.formatUtilization(d.unified5hUtilization)} | 7д: ${d.formatUtilization(d.unified7dUtilization)}"
             Language.DE -> "OAuth | 5h: ${d.formatUtilization(d.unified5hUtilization)} | 7d: ${d.formatUtilization(d.unified7dUtilization)}"
         }
         d.tokensRemaining >= 0 -> when (l) {
@@ -260,5 +261,60 @@ object S {
     }
     val reqShort: String get() = when (l) {
         Language.EN -> "Req"; Language.UK -> "Req"; Language.DE -> "Anf"
+    }
+
+    // Feature 3 — text label in status bar
+    val showTextLabel: String get() = when (l) {
+        Language.EN -> "Show token text"
+        Language.UK -> "Показати текст токенів"
+        Language.DE -> "Token-Text anzeigen"
+    }
+
+    // Error messages (ClaudeApiService)
+    val notInitialized: String get() = when (l) {
+        Language.EN -> "Not initialized"
+        Language.UK -> "Не ініціалізовано"
+        Language.DE -> "Nicht initialisiert"
+    }
+    val noApiKey: String get() = when (l) {
+        Language.EN -> "No API key — click to set"
+        Language.UK -> "Немає API-ключа — натисніть для налаштування"
+        Language.DE -> "Kein API-Schlüssel — zum Einrichten klicken"
+    }
+    val networkError: String get() = when (l) {
+        Language.EN -> "Network error"
+        Language.UK -> "Помилка мережі"
+        Language.DE -> "Netzwerkfehler"
+    }
+
+    // Feature 9 — threshold notifications
+    val notifyThresholdLabel: String get() = when (l) {
+        Language.EN -> "Alert threshold % (0 = off):"
+        Language.UK -> "Поріг сповіщення % (0 = вимк.):"
+        Language.DE -> "Benachrichtigungs-Schwelle % (0 = aus):"
+    }
+    fun notifyMsg(pct: Int, window: String): String = when (l) {
+        Language.EN -> "$pct% of $window limit used"
+        Language.UK -> "$pct% ліміту $window вичерпано"
+        Language.DE -> "$pct% des $window-Limits verbraucht"
+    }
+
+    // Popup titles
+    val popupTitleOAuth: String get() = when (l) {
+        Language.EN -> "Claude.ai Pro — Usage Limits"
+        Language.UK -> "Claude.ai Pro — Ліміти використання"
+        Language.DE -> "Claude.ai Pro — Nutzungslimits"
+    }
+    val popupTitleApiKey: String get() = when (l) {
+        Language.EN -> "Claude API — Rate Limits"
+        Language.UK -> "Claude API — Ліміти запитів"
+        Language.DE -> "Claude API — Ratenlimits"
+    }
+
+    // OAuth token expiry
+    val oauthTokenExpired: String get() = when (l) {
+        Language.EN -> "OAuth token expired — use ⚡ Auto-fill to refresh"
+        Language.UK -> "OAuth-токен прострочено — оновіть через ⚡ Автозаповнення"
+        Language.DE -> "OAuth-Token abgelaufen — ⚡ Auto-Ausfüllen zum Erneuern"
     }
 }

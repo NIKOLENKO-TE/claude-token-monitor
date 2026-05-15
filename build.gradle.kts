@@ -58,12 +58,29 @@ intellijPlatform {
         name = "Claude Token Monitor"
         version = project.version.toString()
         changeNotes = """
+            <h3>Bug fixes</h3>
             <ul>
-              <li>Added interactive widget appearance settings with live preview</li>
-              <li>Color-coded status bar indicators (green → orange → red)</li>
-              <li>Dual rolling-window tracking: 5-hour and 7-day windows for OAuth accounts</li>
-              <li>One-click autofill of credentials from local Claude CLI</li>
-              <li>Multilingual UI: English, Ukrainian, German</li>
+              <li><b>Hover popup now respects your custom colors</b> — previously the popup always
+                  used hardcoded green/orange/red regardless of the colors chosen in Widget Appearance settings</li>
+              <li><b>Ukrainian locale fixed in Status section</b> — the OAuth status line was showing
+                  English text even when Ukrainian was selected</li>
+              <li><b>«Clear API key» now resets the interval to the correct default</b> (30 s, not 60 s)</li>
+            </ul>
+
+            <h3>Improvements</h3>
+            <ul>
+              <li><b>Alert threshold is now a free-input spinner (0–100 %)</b> — no longer limited
+                  to the fixed 80 / 90 / 95 % presets; enter any value, 0 = disabled</li>
+              <li><b>Popup title is context-aware</b> — shows «Claude.ai Pro — Usage Limits» for
+                  OAuth accounts and «Claude API — Rate Limits» for standard API keys</li>
+              <li><b>OAuth expiry message is now actionable</b> — when the token expires the error
+                  now reads «OAuth token expired — use ⚡ Auto-fill to refresh» instead of a bare 401</li>
+              <li><b>Status section updates live</b> — the current-status line in the settings panel
+                  now refreshes automatically while the panel is open</li>
+              <li><b>Fewer HTTP requests per poll for API-key mode</b> — the available-models list
+                  is cached for 1 hour, so each poll makes one request instead of two</li>
+              <li><b>Error messages are now localized</b> — «Not initialized», «No API key»,
+                  «Network error» and OAuth expiry are translated into Ukrainian and German</li>
             </ul>
         """.trimIndent()
 
