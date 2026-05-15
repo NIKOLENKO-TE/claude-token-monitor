@@ -2,7 +2,6 @@ package com.claudemonitor.statusbar
 
 import com.claudemonitor.model.TokenUsageData
 import com.claudemonitor.services.ClaudeApiService
-import com.claudemonitor.services.HistoryPoint
 import com.claudemonitor.settings.ClaudeSettings
 import com.claudemonitor.settings.S
 import com.intellij.ui.JBColor
@@ -23,11 +22,11 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
     private class ContentPanel(private val data: TokenUsageData) : JPanel() {
 
         companion object {
-            private const val RING_D = 38
-            private const val RING_STROKE = 8f
-            private const val RING_SIDE_W = RING_D + 14
-            private const val CONTENT_W = 280
-            private const val BARS_W = CONTENT_W - RING_SIDE_W * 2
+            private const val RING_D      = 57
+            private const val RING_STROKE = 10f
+            private const val RING_SIDE_W = RING_D + 8   // 65
+            private const val CONTENT_W   = 310
+            private const val BARS_W      = CONTENT_W - RING_SIDE_W * 2  // 180
         }
 
         private var anim = 0f
@@ -57,13 +56,12 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             val ins = insets
             val accountLabel = ClaudeSettings.getInstance().accountLabel
             val hasData = data.isUnified || data.tokensRemaining >= 0
-            val hasInfo = data.modelId.isNotBlank() || data.connectionType.isNotBlank()
             val h = if (!hasData) 38 else {
-                var v = 140
+                var v = 130
                 if (accountLabel.isNotBlank()) v += 18
-                if (hasInfo) v += 20
                 if (data.isUnified && data.unifiedStatus.isNotBlank()) v += 20
-                if (ClaudeApiService.getInstance().history.size >= 3) v += ClaudeSettings.getInstance().chartHeight + 30
+                if (ClaudeApiService.getInstance().history.size >= 3)
+                    v += ClaudeSettings.getInstance().chartHeight + 42
                 v
             }
             return Dimension(CONTENT_W + ins.left + ins.right, h + ins.top + ins.bottom)
@@ -76,11 +74,11 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
             g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
 
-            val ins = insets
-            val fg  = UIUtil.getLabelForeground()
-            val dim = JBColor(Color(0x787878), Color(0xA0A0A0))
-            val sep = JBColor(Color(0xD0D0D0), Color(0x454545))
-            val base = UIUtil.getLabelFont()
+            val ins   = insets
+            val fg    = UIUtil.getLabelForeground()
+            val dim   = JBColor(Color(0x787878), Color(0xA0A0A0))
+            val sep   = JBColor(Color(0xD0D0D0), Color(0x454545))
+            val base  = UIUtil.getLabelFont()
 
             val barsLeft  = ins.left + RING_SIDE_W
             val barsRight = width - ins.right - RING_SIDE_W
@@ -88,15 +86,23 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
             var y = ins.top
 
-            // Title
-            g2.font = base.deriveFont(Font.BOLD, 12f)
+            // Title — dynamic for OAuth (connectionType · status · modelId), static for API key
+            val titleIsComposite = data.isUnified &&
+                (data.connectionType.isNotBlank() || data.unifiedStatus.isNotBlank() || data.modelId.isNotBlank())
+            g2.font = base.deriveFont(Font.BOLD, if (titleIsComposite) 10f else 12f)
             val titleFm = g2.fontMetrics
             g2.color = fg
-            val title = if (data.isUnified) S.popupTitleOAuth else S.popupTitleApiKey
+            val title = if (titleIsComposite) {
+                listOfNotNull(
+                    data.connectionType.takeIf { it.isNotBlank() },
+                    data.unifiedStatus.replace("_", " ").takeIf { it.isNotBlank() },
+                    data.modelId.takeIf { it.isNotBlank() }
+                ).joinToString(" · ")
+            } else if (data.isUnified) S.popupTitleOAuth else S.popupTitleApiKey
             g2.drawString(title, ins.left, y + titleFm.ascent)
             y += titleFm.height + 3
 
-            // Account label (if set)
+            // Account label
             if (accountLabel.isNotBlank()) {
                 g2.font = base.deriveFont(Font.PLAIN, 10f)
                 val almFm = g2.fontMetrics
@@ -113,26 +119,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.drawLine(ins.left, y, width - ins.right, y)
             y += 10
 
-            // Model + connection type
-            val hasData = data.isUnified || data.tokensRemaining >= 0
-            if (hasData && (data.modelId.isNotBlank() || data.connectionType.isNotBlank())) {
-                g2.font = base.deriveFont(Font.PLAIN, 10f)
-                val fm = g2.fontMetrics
-                g2.color = dim
-                val parts = listOfNotNull(
-                    data.modelId.takeIf { it.isNotBlank() },
-                    data.connectionType.takeIf { it.isNotBlank() }
-                )
-                g2.drawString(parts.joinToString("  ·  "), ins.left, y + fm.ascent)
-                y += fm.height + 6
-            }
-
             // Status badge (OAuth only)
             if (data.isUnified && data.unifiedStatus.isNotBlank()) {
                 val statusStr = data.unifiedStatus.replace("_", " ")
                 val dotColor = when {
-                    "hard" in data.unifiedStatus -> Color(0xEF4444)
-                    "soft" in data.unifiedStatus || ("limit" in data.unifiedStatus && "within" !in data.unifiedStatus) -> Color(0xF59E0B)
+                    "hard"  in data.unifiedStatus -> Color(0xEF4444)
+                    "soft"  in data.unifiedStatus ||
+                    ("limit" in data.unifiedStatus && "within" !in data.unifiedStatus) -> Color(0xF59E0B)
                     else -> Color(0x22C55E)
                 }
                 g2.color = dotColor
@@ -151,17 +144,14 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 data.isUnified -> {
                     val u5h = data.unified5hUtilization.toFloat().coerceIn(0f, 1f)
                     val u7d = data.unified7dUtilization.toFloat().coerceIn(0f, 1f)
-                    val r5h = if (data.unified5hReset > 0) formatTimeRemaining(data.unified5hReset) else "—"
-                    val r7d = if (data.unified7dReset > 0) formatTimeRemaining(data.unified7dReset) else "—"
-                    y = drawSection(g2, base, barsLeft, barsRight, y, S.session5h, u5h, r5h, eased, fg, dim)
+                    // countdown shown inside rings — no caption under bars
+                    y = drawSection(g2, base, barsLeft, barsRight, y, S.session5h, u5h, "", eased, fg, dim)
                     y += 10
-                    y = drawSection(g2, base, barsLeft, barsRight, y, S.weekly7d, u7d, r7d, eased, fg, dim)
+                    y = drawSection(g2, base, barsLeft, barsRight, y, S.weekly7d,  u7d, "", eased, fg, dim)
                 }
                 data.tokensRemaining >= 0 -> {
-                    val fTok = if (data.tokensLimit > 0)
-                        (data.tokensRemaining.toFloat() / data.tokensLimit).coerceIn(0f, 1f) else 0f
-                    val fReq = if (data.requestsLimit > 0)
-                        (data.requestsRemaining.toFloat() / data.requestsLimit).coerceIn(0f, 1f) else 0f
+                    val fTok = if (data.tokensLimit  > 0) (data.tokensRemaining.toFloat()  / data.tokensLimit ).coerceIn(0f, 1f) else 0f
+                    val fReq = if (data.requestsLimit > 0) (data.requestsRemaining.toFloat() / data.requestsLimit).coerceIn(0f, 1f) else 0f
                     y = drawSection(g2, base, barsLeft, barsRight, y, S.tokens, fTok,
                         "${data.formatCount(data.tokensRemaining)} / ${data.formatCount(data.tokensLimit)}",
                         eased, fg, dim)
@@ -179,10 +169,10 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 }
             }
 
-            // Large rings on sides
+            // Large rings on sides (50% bigger, with countdown inside)
             if (data.isUnified || data.tokensRemaining >= 0) {
                 val barsEndY = y
-                val ringCy = (barsStartY + barsEndY) / 2
+                val ringCy   = (barsStartY + barsEndY) / 2
 
                 val leftFill:  Float
                 val rightFill: Float
@@ -190,29 +180,30 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 val rightUtil: Float
 
                 if (data.isUnified) {
-                    val now = System.currentTimeMillis() / 1000
+                    val now   = System.currentTimeMillis() / 1000
                     leftUtil  = data.unified5hUtilization.toFloat().coerceIn(0f, 1f)
                     rightUtil = data.unified7dUtilization.toFloat().coerceIn(0f, 1f)
-                    leftFill  = (if (data.unified5hReset > 0)
-                        (data.unified5hReset - now).toFloat() / (5 * 3600)
-                    else 1f - leftUtil).coerceIn(0f, 1f)
-                    rightFill = (if (data.unified7dReset > 0)
-                        (data.unified7dReset - now).toFloat() / (7 * 24 * 3600)
-                    else 1f - rightUtil).coerceIn(0f, 1f)
+                    leftFill  = (if (data.unified5hReset > 0) (data.unified5hReset - now).toFloat() / (5 * 3600)
+                                 else 1f - leftUtil).coerceIn(0f, 1f)
+                    rightFill = (if (data.unified7dReset > 0) (data.unified7dReset - now).toFloat() / (7 * 24 * 3600)
+                                 else 1f - rightUtil).coerceIn(0f, 1f)
                 } else {
-                    leftUtil  = if (data.tokensLimit  > 0) 1f - data.tokensRemaining.toFloat()  / data.tokensLimit  else 0f
+                    leftUtil  = if (data.tokensLimit   > 0) 1f - data.tokensRemaining.toFloat()  / data.tokensLimit  else 0f
                     rightUtil = if (data.requestsLimit > 0) 1f - data.requestsRemaining.toFloat() / data.requestsLimit else 0f
                     leftFill  = (1f - leftUtil).coerceIn(0f, 1f)
                     rightFill = (1f - rightUtil).coerceIn(0f, 1f)
                 }
 
-                val leftLabel  = if (data.isUnified) S.bar5hLabel else S.tokShort
-                val rightLabel = if (data.isUnified) S.bar7dLabel else S.reqShort
-                drawLargeRing(g2, ins.left,                    ringCy, leftFill  * eased, utilizationColor(leftUtil),  leftLabel,  base)
-                drawLargeRing(g2, width - ins.right - RING_D, ringCy, rightFill * eased, utilizationColor(rightUtil), rightLabel, base)
+                val leftLabel     = if (data.isUnified) S.bar5hLabel else S.tokShort
+                val rightLabel    = if (data.isUnified) S.bar7dLabel else S.reqShort
+                val leftCountdown = if (data.isUnified && data.unified5hReset > 0) formatCountdown(data.unified5hReset) else ""
+                val rightCountdown= if (data.isUnified && data.unified7dReset > 0) formatCountdown(data.unified7dReset) else ""
+
+                drawLargeRing(g2, ins.left,                     ringCy, leftFill  * eased, utilizationColor(leftUtil),  leftLabel,  base, leftCountdown)
+                drawLargeRing(g2, width - ins.right - RING_D,   ringCy, rightFill * eased, utilizationColor(rightUtil), rightLabel, base, rightCountdown)
             }
 
-            // Sparkline
+            // Sparkline chart
             val hist = ClaudeApiService.getInstance().history
             if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3) {
                 val chartH  = ClaudeSettings.getInstance().chartHeight
@@ -227,9 +218,21 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.drawLine(chartX, y, chartX + chartW, y)
                 y += 6
 
+                // Background
                 g2.color = JBColor(Color(0xF2F2F2), Color(0x252525))
                 g2.fillRoundRect(chartX, y, chartW, chartH, 4, 4)
 
+                // Semi-transparent grid lines at 25 / 50 / 75 %
+                val gridStroke = BasicStroke(0.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL,
+                    0f, floatArrayOf(3f, 3f), 0f)
+                g2.stroke = gridStroke
+                g2.color = JBColor(Color(0, 0, 0, 35), Color(255, 255, 255, 40))
+                for (pct in listOf(0.25f, 0.5f, 0.75f)) {
+                    val gy = y + chartH - (pct * (chartH - 2)).toInt()
+                    g2.drawLine(chartX + marginL, gy, chartX + chartW - marginR, gy)
+                }
+
+                // Y-axis labels
                 g2.font = base.deriveFont(Font.PLAIN, 8f)
                 val fm8 = g2.fontMetrics
                 g2.color = dim
@@ -240,21 +243,22 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 val pts7d = hist.map { it.util7d }
                 val last5h = pts5h.lastOrNull() ?: 0f
                 val last7d = pts7d.lastOrNull() ?: 0f
-                val c5h = utilizationColor(last5h)
-                val c7d = Color(0x60A5FA)
-                val endX = chartX + chartW - marginR + 3
+                val c5h   = utilizationColor(last5h)
+                val c7d   = Color(0x60A5FA)
+                val endX  = chartX + chartW - marginR + 3
+
                 g2.font = base.deriveFont(Font.BOLD, 8f)
                 val fm8b = g2.fontMetrics
 
                 drawSparkline(g2, chartX + marginL, y, chartW - marginL - marginR, chartH, pts5h, c5h)
-                val endText5h = if (data.isUnified) "${(last5h * 100).toInt()}%"
-                                else data.formatCount(data.tokensRemaining)
+                val endText5h = if (data.isUnified) "${(last5h * 100).toInt()}%" else data.formatCount(data.tokensRemaining)
                 val endY5h = (y + chartH - last5h.coerceIn(0f, 1f) * (chartH - 2))
                     .toInt().coerceIn(y + fm8b.ascent, y + chartH - 1)
                 g2.color = c5h
                 g2.drawString(endText5h, endX, endY5h)
 
-                if (data.isUnified && hist.any { it.util7d > 0f }) {
+                val has7d = data.isUnified && hist.any { it.util7d > 0f }
+                if (has7d) {
                     drawSparkline(g2, chartX + marginL, y, chartW - marginL - marginR, chartH, pts7d, c7d)
                     val endText7d = "${(last7d * 100).toInt()}%"
                     val endY7d = (y + chartH - last7d.coerceIn(0f, 1f) * (chartH - 2))
@@ -263,16 +267,28 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     g2.drawString(endText7d, endX, endY7d)
                 }
 
-                y += chartH + 4
+                y += chartH + 8
 
+                // Legend
                 g2.font = base.deriveFont(Font.PLAIN, 9f)
-                val fm9 = g2.fontMetrics
+                val fm9   = g2.fontMetrics
+                val dotSz = 8
+                val dotY  = y + (fm9.height - dotSz) / 2
+                var lx    = chartX
+
+                val name5h = if (data.isUnified) "5h session" else "Tokens"
+                g2.color = c5h
+                g2.fillRoundRect(lx, dotY, dotSz, dotSz, 3, 3)
                 g2.color = dim
-                val summary = if (data.isUnified)
-                    "5h: ${(last5h * 100).toInt()}%  ·  7d: ${(last7d * 100).toInt()}%"
-                else
-                    "${data.formatCount(data.tokensRemaining)} / ${data.formatCount(data.tokensLimit)} remaining"
-                g2.drawString(summary, chartX, y + fm9.ascent)
+                g2.drawString(name5h, lx + dotSz + 4, y + fm9.ascent)
+                lx += dotSz + 4 + fm9.stringWidth(name5h) + 14
+
+                if (has7d) {
+                    g2.color = c7d
+                    g2.fillRoundRect(lx, dotY, dotSz, dotSz, 3, 3)
+                    g2.color = dim
+                    g2.drawString("7d weekly", lx + dotSz + 4, y + fm9.ascent)
+                }
             }
 
             g2.dispose()
@@ -288,21 +304,45 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.drawPolyline(xPts, yPts, points.size)
         }
 
-        private fun drawLargeRing(g: Graphics2D, cx: Int, cy: Int, fill: Float, color: Color, label: String, font: Font) {
+        private fun drawLargeRing(
+            g: Graphics2D, cx: Int, cy: Int,
+            fill: Float, color: Color,
+            label: String, font: Font, countdown: String = ""
+        ) {
             val inset = (RING_STROKE / 2f + 0.5f).toInt()
-            val od = RING_D - inset * 2
-            val x  = cx + inset
-            val y  = cy - RING_D / 2 + inset
+            val od  = RING_D - inset * 2
+            val rx  = cx + inset
+            val ry  = cy - RING_D / 2 + inset
             g.stroke = BasicStroke(RING_STROKE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            g.color = Color(128, 128, 128, 55)
-            g.drawOval(x, y, od, od)
+            g.color  = Color(128, 128, 128, 55)
+            g.drawOval(rx, ry, od, od)
             if (fill > 0.005f) {
                 g.color = color
-                g.drawArc(x, y, od, od, 90, -(fill * 360).toInt())
+                g.drawArc(rx, ry, od, od, 90, -(fill * 360).toInt())
             }
+
+            // Countdown text inside ring
+            val ringCx = cx + RING_D / 2
+            if (countdown.isNotBlank() && countdown != S.soon) {
+                val parts  = countdown.split(" ")
+                val cf     = font.deriveFont(Font.BOLD, 8f)
+                val cfm    = g.getFontMetrics(cf)
+                g.font  = cf
+                g.color = JBColor(Color(0x333333), Color(0xDDDDDD))
+                if (parts.size >= 2) {
+                    val lineH  = cfm.height
+                    val startY = cy - lineH + cfm.ascent
+                    g.drawString(parts[0], ringCx - cfm.stringWidth(parts[0]) / 2, startY)
+                    g.drawString(parts[1], ringCx - cfm.stringWidth(parts[1]) / 2, startY + lineH)
+                } else {
+                    g.drawString(parts[0], ringCx - cfm.stringWidth(parts[0]) / 2, cy + cfm.ascent / 2)
+                }
+            }
+
+            // Label below ring
             val labelFont = font.deriveFont(Font.BOLD, 9f)
             val fm = g.getFontMetrics(labelFont)
-            g.font = labelFont
+            g.font  = labelFont
             g.color = JBColor(Color(0x555555), Color(0xAAAAAA))
             g.drawString(label, cx + (RING_D - fm.stringWidth(label)) / 2, cy + RING_D / 2 + fm.ascent + 2)
         }
@@ -313,18 +353,18 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             label: String, fill: Float, caption: String, anim: Float,
             fg: Color, secondary: Color
         ): Int {
-            var y = startY
+            var y    = startY
             val barW = endX - startX
 
-            g2.font = base.deriveFont(Font.BOLD, 11f)
+            g2.font  = base.deriveFont(Font.BOLD, 11f)
             val boldFm = g2.fontMetrics
             g2.color = fg
             g2.drawString(label, startX, y + boldFm.ascent)
 
-            val pct = "${(fill * 100).toInt()}${S.percentUsed}"
-            g2.font = base.deriveFont(Font.PLAIN, 10f)
-            val pctFm = g2.fontMetrics
-            g2.color = secondary
+            val pct    = "${(fill * 100).toInt()}${S.percentUsed}"
+            g2.font    = base.deriveFont(Font.PLAIN, 10f)
+            val pctFm  = g2.fontMetrics
+            g2.color   = secondary
             g2.drawString(pct, endX - pctFm.stringWidth(pct), y + boldFm.ascent)
 
             y += boldFm.height + 3
@@ -341,11 +381,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             }
             y += barH + 5
 
-            g2.font = base.deriveFont(Font.PLAIN, 10f)
-            val capFm = g2.fontMetrics
-            g2.color = secondary
-            g2.drawString(caption, startX, y + capFm.ascent)
-            y += capFm.height
+            if (caption.isNotBlank()) {
+                g2.font  = base.deriveFont(Font.PLAIN, 10f)
+                val capFm = g2.fontMetrics
+                g2.color  = secondary
+                g2.drawString(caption, startX, y + capFm.ascent)
+                y += capFm.height
+            }
 
             return y
         }
@@ -357,12 +399,18 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             return WidgetRenderer.utilizationColor(u, s.colorLow, s.colorMid, s.colorHigh)
         }
 
-        private fun formatTimeRemaining(epochSeconds: Long): String {
+        private fun formatCountdown(epochSeconds: Long): String {
             val diff = epochSeconds - Instant.now().epochSecond
             if (diff <= 0) return S.soon
-            val hours = diff / 3600
+            val hours   = diff / 3600
             val minutes = (diff % 3600) / 60
-            return S.resetsIn(hours, minutes)
+            val days    = hours / 24
+            val remH    = hours % 24
+            return when {
+                days  > 0  -> "${days}d ${remH}h"
+                hours > 0  -> "${hours}h ${minutes}m"
+                else       -> "${minutes}m"
+            }
         }
     }
 }
