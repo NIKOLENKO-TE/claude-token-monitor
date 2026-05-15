@@ -1,0 +1,97 @@
+package com.claudemonitor.statusbar
+
+import com.intellij.ui.JBColor
+import java.awt.*
+import javax.swing.JPanel
+
+class WidgetPreviewPanel : JPanel() {
+
+    // Live-editable preview state — set by settings panel, not from ClaudeSettings
+    var showRing5h = true
+    var showRing7d = true
+    var showBar5h  = true
+    var showBar7d  = true
+    var elementOrder = mutableListOf("ring5h", "bars", "ring7d")
+    var colorLow  = Color(0x22C55E)
+    var colorMid  = Color(0xF59E0B)
+    var colorHigh = Color(0xEF4444)
+
+    // Fixed demo fill values to show all three color zones
+    private val FILL_LOW  = 0.42f   // green zone  → left ring + 5h bar
+    private val FILL_MID  = 0.87f   // orange zone → 7d bar
+    private val FILL_HIGH = 0.97f   // red zone    → right ring
+
+    init {
+        isOpaque = true
+        preferredSize = Dimension(300, 34)
+        minimumSize   = Dimension(80, 34)
+        maximumSize   = Dimension(Int.MAX_VALUE, 34)
+    }
+
+    fun refresh() {
+        repaint()
+    }
+
+    override fun paintComponent(g: Graphics) {
+        // Simulate status bar background
+        val bg = JBColor(Color(0xEBEBEB), Color(0x2B2B2B))
+        g.color = bg
+        g.fillRect(0, 0, width, height)
+
+        val g2 = g.create() as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+
+        val D     = WidgetRenderer.D
+        val GAP   = WidgetRenderer.GAP
+        val BAR_W = WidgetRenderer.BAR_W
+        val BAR_H = WidgetRenderer.BAR_H
+        val BAR_GAP = WidgetRenderer.BAR_GAP
+        val STROKE = WidgetRenderer.STROKE
+
+        val cy    = height / 2
+        val bar1y = cy - BAR_H - BAR_GAP / 2
+        val bar2y = cy + BAR_GAP / 2
+
+        // Compute total widget width to center in preview
+        var totalW = 0
+        for (id in elementOrder) {
+            when (id) {
+                "ring5h" -> if (showRing5h) totalW += D + GAP
+                "ring7d" -> if (showRing7d) totalW += D + GAP
+                "bars"   -> if (showBar5h || showBar7d) totalW += BAR_W + GAP
+            }
+        }
+        if (totalW > GAP) totalW -= GAP  // trim trailing gap
+
+        var x = ((width - totalW) / 2).coerceAtLeast(4)
+
+        for (id in elementOrder) {
+            when (id) {
+                "ring5h" -> if (showRing5h) {
+                    val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh)
+                    WidgetRenderer.drawRing(g2, x, cy, D, STROKE, FILL_LOW, color)
+                    x += D + GAP
+                }
+                "bars" -> if (showBar5h || showBar7d) {
+                    if (showBar5h) {
+                        val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh)
+                        WidgetRenderer.drawBar(g2, x, bar1y, BAR_W, BAR_H, FILL_LOW, color)
+                    }
+                    if (showBar7d) {
+                        val color = WidgetRenderer.utilizationColor(FILL_MID, colorLow, colorMid, colorHigh)
+                        WidgetRenderer.drawBar(g2, x, bar2y, BAR_W, BAR_H, FILL_MID, color)
+                    }
+                    x += BAR_W + GAP
+                }
+                "ring7d" -> if (showRing7d) {
+                    val color = WidgetRenderer.utilizationColor(FILL_HIGH, colorLow, colorMid, colorHigh)
+                    WidgetRenderer.drawRing(g2, x, cy, D, STROKE, 1f - FILL_HIGH, color)
+                    x += D + GAP
+                }
+            }
+        }
+
+        g2.dispose()
+    }
+}

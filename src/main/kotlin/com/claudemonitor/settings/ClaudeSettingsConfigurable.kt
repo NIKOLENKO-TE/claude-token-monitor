@@ -1,11 +1,13 @@
 package com.claudemonitor.settings
 
 import com.claudemonitor.services.ClaudeApiService
+import com.claudemonitor.statusbar.WidgetPreviewPanel
 import com.intellij.ide.BrowserUtil
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.options.Configurable
+import com.intellij.ui.ColorPanel
 import com.intellij.util.ui.JBUI
 import java.awt.*
 import java.awt.datatransfer.StringSelection
@@ -21,30 +23,43 @@ class ClaudeSettingsConfigurable : Configurable {
     private var refreshSpinner: JSpinner? = null
     private var langCombo: JComboBox<Language>? = null
     private var statusLabel: JLabel? = null
-    // ...existing code...
+
+    // Appearance section state
+    private var previewPanel: WidgetPreviewPanel? = null
+    private var colorLowPanel: ColorPanel? = null
+    private var colorMidPanel: ColorPanel? = null
+    private var colorHighPanel: ColorPanel? = null
+    private var elementListContainer: JPanel? = null
+    private var showRing5h = true
+    private var showRing7d = true
+    private var showBar5h  = true
+    private var showBar7d  = true
+    private var elementRows = mutableListOf("ring5h", "bars", "ring7d")
 
     companion object {
         private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
-        private const val DONATE_URL = "https://buymeacoffee.com/nikolenkote"
-        private const val GITHUB_URL = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
+        private const val DONATE_URL  = "https://buymeacoffee.com/nikolenkote"
+        private const val GITHUB_URL  = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
     }
 
     override fun getDisplayName() = "Claude Token Monitor"
 
     override fun createComponent(): JComponent {
         val s = ClaudeSettings.getInstance()
-        apiKeyField = JPasswordField(40).apply { text = s.apiKey }
+        apiKeyField   = JPasswordField(40).apply { text = s.apiKey }
         refreshSpinner = JSpinner(SpinnerNumberModel(s.refreshIntervalSeconds, 10, 3600, 10))
-        langCombo = JComboBox(Language.entries.toTypedArray()).apply { selectedItem = s.language }
+        langCombo     = JComboBox(Language.entries.toTypedArray()).apply { selectedItem = s.language }
+
         val content = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             border = JBUI.Borders.empty(4)
-            // --- Add support/donate/github links at the very top ---
             add(buildLinksPanel())
             add(Box.createVerticalStrut(8))
             add(buildAuthSection())
             add(Box.createVerticalStrut(8))
             add(buildOptionsSection())
+            add(Box.createVerticalStrut(8))
+            add(buildAppearanceSection())
             add(Box.createVerticalStrut(8))
             add(buildStatusSection())
         }
@@ -57,78 +72,205 @@ class ClaudeSettingsConfigurable : Configurable {
     private fun buildLinksPanel(): JPanel {
         val linkPanel = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
         linkPanel.isOpaque = false
-        val donateBtn = JButton("\u2615 Buy me a coffee").apply {
+        linkPanel.add(JButton("☕ Buy me a coffee").apply {
             toolTipText = "Support the author"
             addActionListener { BrowserUtil.browse(DONATE_URL) }
-        }
-        val githubBtn = JButton("GitHub").apply {
+        })
+        linkPanel.add(JButton("GitHub").apply {
             toolTipText = "Project on GitHub"
             addActionListener { BrowserUtil.browse(GITHUB_URL) }
-        }
-        linkPanel.add(donateBtn)
-        linkPanel.add(githubBtn)
+        })
         return linkPanel
     }
 
     private fun buildAuthSection(): JPanel {
         val p = sectionPanel(S.authSection)
-
         p.add(JLabel(S.authInfo), gbc(0, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 6))
 
-        val btnRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0))
-        btnRow.isOpaque = false
-        btnRow.add(JButton(S.autofillBtn).apply { addActionListener { pasteOAuthToken() } })
+        val btnRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply { isOpaque = false }
+        btnRow.add(JButton(S.autofillBtn).apply  { addActionListener { pasteOAuthToken() } })
         btnRow.add(JButton(S.openConsoleBtn).apply { addActionListener { BrowserUtil.browse(CONSOLE_URL) } })
         p.add(btnRow, gbc(0, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 6))
 
         p.add(JLabel(S.tokenFieldLabel), gbc(0, 2, top = 8))
         p.add(apiKeyField!!, gbc(1, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 8))
-
-        p.add(
-            JLabel(S.tokenStorageNote),
-            gbc(0, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 4)
-        )
-
+        p.add(JLabel(S.tokenStorageNote),
+            gbc(0, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 4))
         return p
     }
 
     private fun buildOptionsSection(): JPanel {
         val p = sectionPanel(S.optionsSection)
 
-        // Refresh interval
         p.add(JLabel(S.refreshLabel), gbc(0, 0, top = 6))
-        val spinRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
-        spinRow.isOpaque = false
+        val spinRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
         spinRow.add(refreshSpinner!!)
         spinRow.add(JLabel(S.refreshUnit))
         p.add(spinRow, gbc(1, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
-        // Language selection
-        p.add(JLabel("Language:"), gbc(0, 1, top = 6))
+        p.add(JLabel(S.languageLabel), gbc(0, 1, top = 6))
         p.add(langCombo!!, gbc(1, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        return p
+    }
 
-        // --- Add support/donate/github links ---
-        // --- Already added in buildLinksPanel() ---
-        // ---
+    // ─────────────── Appearance section ───────────────
+
+    private fun buildAppearanceSection(): JPanel {
+        val s = ClaudeSettings.getInstance()
+        showRing5h   = s.showRing5h
+        showRing7d   = s.showRing7d
+        showBar5h    = s.showBar5h
+        showBar7d    = s.showBar7d
+        elementRows  = s.elementOrder.toMutableList()
+
+        val p = JPanel()
+        p.layout = BoxLayout(p, BoxLayout.Y_AXIS)
+        p.border = BorderFactory.createTitledBorder(BorderFactory.createEtchedBorder(), S.appearanceSection)
+        p.alignmentX = Component.LEFT_ALIGNMENT
+
+        // Preview
+        previewPanel = WidgetPreviewPanel().apply {
+            this.showRing5h  = this@ClaudeSettingsConfigurable.showRing5h
+            this.showRing7d  = this@ClaudeSettingsConfigurable.showRing7d
+            this.showBar5h   = this@ClaudeSettingsConfigurable.showBar5h
+            this.showBar7d   = this@ClaudeSettingsConfigurable.showBar7d
+            this.elementOrder = this@ClaudeSettingsConfigurable.elementRows.toMutableList()
+            this.colorLow    = s.colorLow
+            this.colorMid    = s.colorMid
+            this.colorHigh   = s.colorHigh
+            border = BorderFactory.createLineBorder(Color(128, 128, 128, 80), 1, true)
+            alignmentX = Component.LEFT_ALIGNMENT
+        }
+        val previewWrapper = JPanel(BorderLayout()).apply {
+            isOpaque = false
+            border = JBUI.Borders.empty(6, 6, 2, 6)
+            add(previewPanel!!, BorderLayout.CENTER)
+            alignmentX = Component.LEFT_ALIGNMENT
+            maximumSize = Dimension(Int.MAX_VALUE, 50)
+        }
+        p.add(previewWrapper)
+
+        // Element list
+        val elemLabel = JLabel(S.elementsLabel).apply {
+            border = JBUI.Borders.empty(6, 8, 2, 0)
+            alignmentX = Component.LEFT_ALIGNMENT
+        }
+        p.add(elemLabel)
+
+        elementListContainer = JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            border = JBUI.Borders.empty(0, 6, 0, 6)
+        }
+        rebuildElementList()
+        p.add(elementListContainer!!)
+
+        // Color pickers
+        colorLowPanel  = ColorPanel().apply { selectedColor = s.colorLow;  addActionListener { updatePreview() } }
+        colorMidPanel  = ColorPanel().apply { selectedColor = s.colorMid;  addActionListener { updatePreview() } }
+        colorHighPanel = ColorPanel().apply { selectedColor = s.colorHigh; addActionListener { updatePreview() } }
+
+        val colorRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.colorLowLabel));  add(colorLowPanel!!)
+            add(JLabel(S.colorMidLabel));  add(colorMidPanel!!)
+            add(JLabel(S.colorHighLabel)); add(colorHighPanel!!)
+        }
+        p.add(colorRow)
 
         return p
     }
 
+    private fun rebuildElementList() {
+        val container = elementListContainer ?: return
+        container.removeAll()
+        for (i in elementRows.indices) {
+            val row = buildElementRow(elementRows[i], i, elementRows.size)
+            row.alignmentX = Component.LEFT_ALIGNMENT
+            container.add(row)
+        }
+        container.revalidate()
+        container.repaint()
+        updatePreview()
+    }
+
+    private fun buildElementRow(id: String, index: Int, total: Int): JPanel {
+        val row = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply { isOpaque = false }
+
+        when (id) {
+            "ring5h" -> {
+                val cb = JCheckBox(S.ring5hLabel, showRing5h)
+                cb.addActionListener { showRing5h = cb.isSelected; updatePreview() }
+                row.add(cb)
+            }
+            "ring7d" -> {
+                val cb = JCheckBox(S.ring7dLabel, showRing7d)
+                cb.addActionListener { showRing7d = cb.isSelected; updatePreview() }
+                row.add(cb)
+            }
+            "bars" -> {
+                row.add(JLabel(S.barsLabel + ":"))
+                val cb5h = JCheckBox(S.bar5hLabel, showBar5h)
+                val cb7d = JCheckBox(S.bar7dLabel, showBar7d)
+                cb5h.addActionListener { showBar5h = cb5h.isSelected; updatePreview() }
+                cb7d.addActionListener { showBar7d = cb7d.isSelected; updatePreview() }
+                row.add(cb5h)
+                row.add(cb7d)
+            }
+        }
+
+        val upBtn = JButton("↑").apply {
+            isEnabled = index > 0
+            preferredSize = Dimension(36, 22)
+            addActionListener {
+                elementRows[index - 1] = elementRows[index].also { elementRows[index] = elementRows[index - 1] }
+                rebuildElementList()
+            }
+        }
+        val downBtn = JButton("↓").apply {
+            isEnabled = index < total - 1
+            preferredSize = Dimension(36, 22)
+            addActionListener {
+                elementRows[index + 1] = elementRows[index].also { elementRows[index] = elementRows[index + 1] }
+                rebuildElementList()
+            }
+        }
+        row.add(upBtn)
+        row.add(downBtn)
+        return row
+    }
+
+    private fun updatePreview() {
+        val p = previewPanel ?: return
+        p.showRing5h   = showRing5h
+        p.showRing7d   = showRing7d
+        p.showBar5h    = showBar5h
+        p.showBar7d    = showBar7d
+        p.elementOrder = elementRows.toMutableList()
+        p.colorLow     = colorLowPanel?.selectedColor  ?: Color(0x22C55E)
+        p.colorMid     = colorMidPanel?.selectedColor  ?: Color(0xF59E0B)
+        p.colorHigh    = colorHighPanel?.selectedColor ?: Color(0xEF4444)
+        p.refresh()
+    }
+
+    // ─────────────── Status section ───────────────
+
     private fun buildStatusSection(): JPanel {
         val p = sectionPanel(S.statusSection)
-
         val d = ClaudeApiService.getInstance().lastData
         statusLabel = JLabel("<html>${S.currentStatus(d)}</html>")
         p.add(statusLabel!!, gbc(0, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
-        val btnRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0))
-        btnRow.isOpaque = false
+        val btnRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply { isOpaque = false }
         btnRow.add(JButton(S.copyDebug).apply { addActionListener { copyDebugInfo() } })
-        btnRow.add(JButton(S.clearKey).apply { addActionListener { clearAllData() } })
+        btnRow.add(JButton(S.clearKey).apply  { addActionListener { clearAllData()  } })
         p.add(btnRow, gbc(0, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
-
         return p
     }
+
+    // ─────────────── Helpers ───────────────
 
     private fun sectionPanel(title: String): JPanel {
         val p = JPanel(GridBagLayout())
@@ -145,30 +287,63 @@ class ClaudeSettingsConfigurable : Configurable {
         anchor = GridBagConstraints.WEST
     }
 
+    // ─────────────── Configurable lifecycle ───────────────
+
     override fun isModified(): Boolean {
         val s = ClaudeSettings.getInstance()
-        return String(apiKeyField!!.password) != s.apiKey || refreshSpinner!!.value != s.refreshIntervalSeconds || langCombo!!.selectedItem as Language != s.language
+        return String(apiKeyField!!.password) != s.apiKey
+            || refreshSpinner!!.value != s.refreshIntervalSeconds
+            || langCombo!!.selectedItem as Language != s.language
+            || showRing5h != s.showRing5h
+            || showRing7d != s.showRing7d
+            || showBar5h  != s.showBar5h
+            || showBar7d  != s.showBar7d
+            || elementRows != s.elementOrder
+            || colorLowPanel?.selectedColor  != s.colorLow
+            || colorMidPanel?.selectedColor  != s.colorMid
+            || colorHighPanel?.selectedColor != s.colorHigh
     }
 
     override fun apply() {
         val s = ClaudeSettings.getInstance()
-        s.apiKey = String(apiKeyField!!.password)
+        s.apiKey                 = String(apiKeyField!!.password)
         s.refreshIntervalSeconds = refreshSpinner!!.value as Int
-        s.language = langCombo!!.selectedItem as Language
+        s.language               = langCombo!!.selectedItem as Language
+        s.showRing5h             = showRing5h
+        s.showRing7d             = showRing7d
+        s.showBar5h              = showBar5h
+        s.showBar7d              = showBar7d
+        s.elementOrder           = elementRows.toList()
+        colorLowPanel?.selectedColor?.let  { s.colorLow  = it }
+        colorMidPanel?.selectedColor?.let  { s.colorMid  = it }
+        colorHighPanel?.selectedColor?.let { s.colorHigh = it }
         ClaudeApiService.getInstance().startPolling()
     }
 
     override fun reset() {
         val s = ClaudeSettings.getInstance()
-        apiKeyField?.text = s.apiKey
-        refreshSpinner?.value = s.refreshIntervalSeconds
-        langCombo?.selectedItem = s.language
+        apiKeyField?.text        = s.apiKey
+        refreshSpinner?.value    = s.refreshIntervalSeconds
+        langCombo?.selectedItem  = s.language
+        showRing5h               = s.showRing5h
+        showRing7d               = s.showRing7d
+        showBar5h                = s.showBar5h
+        showBar7d                = s.showBar7d
+        elementRows              = s.elementOrder.toMutableList()
+        colorLowPanel?.selectedColor  = s.colorLow
+        colorMidPanel?.selectedColor  = s.colorMid
+        colorHighPanel?.selectedColor = s.colorHigh
+        rebuildElementList()
     }
 
     override fun disposeUIResources() {
         panel = null; apiKeyField = null; refreshSpinner = null
         langCombo = null; statusLabel = null
+        previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
+        elementListContainer = null
     }
+
+    // ─────────────── Actions ───────────────
 
     private fun pasteOAuthToken() {
         val credFile = File(System.getProperty("user.home"), ".claude/.credentials.json")
@@ -178,7 +353,8 @@ class ClaudeSettingsConfigurable : Configurable {
             )
             return
         }
-        val token = Regex(""""accessToken"\s*:\s*"([^"]+)"""").find(credFile.readText())?.groupValues?.get(1)
+        val token = Regex(""""accessToken"\s*:\s*"([^"]+)"""")
+            .find(credFile.readText())?.groupValues?.get(1)
         if (token.isNullOrBlank()) {
             JOptionPane.showMessageDialog(panel, S.tokenNotFound, S.errorTitle, JOptionPane.ERROR_MESSAGE)
             return
@@ -189,7 +365,7 @@ class ClaudeSettingsConfigurable : Configurable {
 
     private fun clearAllData() {
         ClaudeSettings.getInstance().apply { apiKey = ""; refreshIntervalSeconds = 60 }
-        apiKeyField?.text = ""
+        apiKeyField?.text    = ""
         refreshSpinner?.value = 60
         runCatching { File(PathManager.getOptionsPath(), "claude-token-monitor.xml").delete() }
         notify(S.settingsCleared)
@@ -212,7 +388,6 @@ class ClaudeSettingsConfigurable : Configurable {
                     appendLine("5h reset epoch: ${d.unified5hReset}")
                     appendLine("7d reset epoch: ${d.unified7dReset}")
                 }
-
                 else -> {
                     appendLine("Mode: API Key")
                     appendLine("Tokens remaining: ${d.tokensRemaining}")
@@ -222,9 +397,7 @@ class ClaudeSettingsConfigurable : Configurable {
                     appendLine("Tokens reset: ${d.tokensReset}")
                 }
             }
-            if (d.debugInfo.isNotBlank()) {
-                appendLine(); append("Internal: ${d.debugInfo}")
-            }
+            if (d.debugInfo.isNotBlank()) { appendLine(); append("Internal: ${d.debugInfo}") }
         }
         val sel = StringSelection(text)
         Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
@@ -232,7 +405,9 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun notify(msg: String) {
-        NotificationGroupManager.getInstance().getNotificationGroup("Claude Token Monitor")
-            ?.createNotification(msg, NotificationType.INFORMATION)?.notify(null)
+        NotificationGroupManager.getInstance()
+            .getNotificationGroup("Claude Token Monitor")
+            ?.createNotification(msg, NotificationType.INFORMATION)
+            ?.notify(null)
     }
 }

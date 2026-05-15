@@ -5,7 +5,7 @@ import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
-import com.claudemonitor.settings.Language
+import java.awt.Color
 
 @State(name = "ClaudeSettings", storages = [Storage("claude-token-monitor.xml")])
 @Service(Service.Level.APP)
@@ -13,8 +13,16 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
 
     data class State(
         var apiKey: String = "",
-        var refreshIntervalSeconds: Int = 30, // default changed from 60 to 30
-        var language: String = Language.EN.name
+        var refreshIntervalSeconds: Int = 30,
+        var language: String = Language.EN.name,
+        var showRing5h: Boolean = true,
+        var showRing7d: Boolean = true,
+        var showBar5h: Boolean = true,
+        var showBar7d: Boolean = true,
+        var elementOrder: String = "ring5h,bars,ring7d",
+        var colorLow: Int = 0x22C55E,
+        var colorMid: Int = 0xF59E0B,
+        var colorHigh: Int = 0xEF4444,
     )
 
     private var myState = State()
@@ -31,7 +39,37 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         get() = Language.entries.find { it.name == myState.language } ?: Language.EN
         set(value) { myState.language = value.name }
 
-    // slotOrder удалён, порядок элементов фиксирован
+    var showRing5h: Boolean
+        get() = myState.showRing5h
+        set(value) { myState.showRing5h = value }
+
+    var showRing7d: Boolean
+        get() = myState.showRing7d
+        set(value) { myState.showRing7d = value }
+
+    var showBar5h: Boolean
+        get() = myState.showBar5h
+        set(value) { myState.showBar5h = value }
+
+    var showBar7d: Boolean
+        get() = myState.showBar7d
+        set(value) { myState.showBar7d = value }
+
+    var elementOrder: List<String>
+        get() = myState.elementOrder.split(",").filter { it.isNotBlank() }
+        set(value) { myState.elementOrder = value.joinToString(",") }
+
+    var colorLow: Color
+        get() = Color(myState.colorLow)
+        set(value) { myState.colorLow = value.rgb and 0xFFFFFF }
+
+    var colorMid: Color
+        get() = Color(myState.colorMid)
+        set(value) { myState.colorMid = value.rgb and 0xFFFFFF }
+
+    var colorHigh: Color
+        get() = Color(myState.colorHigh)
+        set(value) { myState.colorHigh = value.rgb and 0xFFFFFF }
 
     override fun getState(): State = myState
     override fun loadState(state: State) { myState = state }

@@ -197,4 +197,46 @@ object S {
         Language.UK -> "Debug-інфо скопійовано в буфер обміну."
         Language.DE -> "Debug-Info in die Zwischenablage kopiert."
     }
+
+    // Settings — appearance section
+    val appearanceSection: String get() = when (l) {
+        Language.EN -> "Widget Appearance"
+        Language.UK -> "Вигляд віджету"
+        Language.DE -> "Widget-Erscheinungsbild"
+    }
+    val elementsLabel: String get() = when (l) {
+        Language.EN -> "Elements:"
+        Language.UK -> "Елементи:"
+        Language.DE -> "Elemente:"
+    }
+    val colorLowLabel: String get() = when (l) {
+        Language.EN -> "Low (< 80%):"
+        Language.UK -> "Низьке (< 80%):"
+        Language.DE -> "Niedrig (< 80%):"
+    }
+    val colorMidLabel: String get() = when (l) {
+        Language.EN -> "Mid (80–95%):"
+        Language.UK -> "Середнє (80–95%):"
+        Language.DE -> "Mittel (80–95%):"
+    }
+    val colorHighLabel: String get() = when (l) {
+        Language.EN -> "High (> 95%):"
+        Language.UK -> "Високе (> 95%):"
+        Language.DE -> "Hoch (> 95%):"
+    }
+    val ring5hLabel: String get() = when (l) {
+        Language.EN -> "Ring (5h)"; Language.UK -> "Кільце (5г)"; Language.DE -> "Ring (5h)"
+    }
+    val ring7dLabel: String get() = when (l) {
+        Language.EN -> "Ring (7d)"; Language.UK -> "Кільце (7д)"; Language.DE -> "Ring (7d)"
+    }
+    val barsLabel: String get() = when (l) {
+        Language.EN -> "Bars"; Language.UK -> "Панелі"; Language.DE -> "Balken"
+    }
+    val bar5hLabel: String get() = when (l) {
+        Language.EN -> "5h"; Language.UK -> "5г"; Language.DE -> "5h"
+    }
+    val bar7dLabel: String get() = when (l) {
+        Language.EN -> "7d"; Language.UK -> "7д"; Language.DE -> "7d"
+    }
 }
