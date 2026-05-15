@@ -13,10 +13,26 @@ object S {
     private val l get() = ClaudeSettings.getInstance().language
 
     // Tooltip — time
-    fun resetsIn(hours: Long, minutes: Long): String = when (l) {
-        Language.EN -> if (hours > 0) "Resets in ${hours}h ${minutes}m" else "Resets in ${minutes}m"
-        Language.UK -> if (hours > 0) "Скидання через ${hours}г ${minutes}хв" else "Скидання через ${minutes}хв"
-        Language.DE -> if (hours > 0) "Setzt zurück in ${hours}h ${minutes}m" else "Setzt zurück in ${minutes}m"
+    fun resetsIn(hours: Long, minutes: Long): String {
+        val days = hours / 24
+        val remainHours = hours % 24
+        return when (l) {
+            Language.EN -> when {
+                days > 0 -> "Resets in ${days}d ${remainHours}h"
+                hours > 0 -> "Resets in ${hours}h ${minutes}m"
+                else -> "Resets in ${minutes}m"
+            }
+            Language.UK -> when {
+                days > 0 -> "Оновлення за ${days}д ${remainHours}г"
+                hours > 0 -> "Оновлення за ${hours}г ${minutes}хв"
+                else -> "Оновлення за ${minutes}хв"
+            }
+            Language.DE -> when {
+                days > 0 -> "Setzt zurück in ${days}T ${remainHours}h"
+                hours > 0 -> "Setzt zurück in ${hours}h ${minutes}m"
+                else -> "Setzt zurück in ${minutes}m"
+            }
+        }
     }
     val soon: String get() = when (l) { Language.EN -> "soon"; Language.UK -> "незабаром"; Language.DE -> "bald" }
 

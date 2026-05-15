@@ -57,6 +57,16 @@ intellijPlatform {
     pluginConfiguration {
         name = "Claude Token Monitor"
         version = project.version.toString()
+        changeNotes = """
+            <ul>
+              <li>Added interactive widget appearance settings with live preview</li>
+              <li>Color-coded status bar indicators (green → orange → red)</li>
+              <li>Dual rolling-window tracking: 5-hour and 7-day windows for OAuth accounts</li>
+              <li>One-click autofill of credentials from local Claude CLI</li>
+              <li>Multilingual UI: English, Ukrainian, German</li>
+            </ul>
+        """.trimIndent()
+
         ideaVersion {
             sinceBuild = "241"
             untilBuild = provider { null }
