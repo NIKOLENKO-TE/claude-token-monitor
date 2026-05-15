@@ -381,6 +381,16 @@ object S {
         Language.DE -> "Claude API — Ratenlimits"
     }
 
+    // Chart height setting
+    val chartHeightLabel: String get() = when (l) {
+        Language.EN -> "Sparkline height:"
+        Language.UK -> "Висота графіку:"
+        Language.DE -> "Sparkline-Höhe:"
+    }
+    val pixelsUnit: String get() = when (l) {
+        Language.EN -> "px"; Language.UK -> "пкс"; Language.DE -> "px"
+    }
+
     // OAuth token expiry
     val oauthTokenExpired: String get() = when (l) {
         Language.EN -> "OAuth token expired — use ⚡ Auto-fill to refresh"

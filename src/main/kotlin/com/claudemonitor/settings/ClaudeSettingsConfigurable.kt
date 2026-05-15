@@ -37,6 +37,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private var thresholdLowMidSpinner: JSpinner? = null
     private var thresholdMidHighSpinner: JSpinner? = null
     private var textFormatCombo: JComboBox<StatusTextFormat>? = null
+    private var chartHeightSpinner: JSpinner? = null
     private var elementListContainer: JPanel? = null
     private var showRing5h = true
     private var showRing7d = true
@@ -248,6 +249,17 @@ class ClaudeSettingsConfigurable : Configurable {
         }
         p.add(thrRow)
 
+        // Chart height
+        chartHeightSpinner = JSpinner(SpinnerNumberModel(s.chartHeight.coerceIn(20, 200), 20, 200, 4))
+        val chartHRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.chartHeightLabel))
+            add(chartHeightSpinner!!)
+            add(JLabel(S.pixelsUnit))
+        }
+        p.add(chartHRow)
+
         return p
     }
 
@@ -392,6 +404,7 @@ class ClaudeSettingsConfigurable : Configurable {
             || colorLowPanel?.selectedColor  != s.colorLow
             || colorMidPanel?.selectedColor  != s.colorMid
             || colorHighPanel?.selectedColor != s.colorHigh
+            || (chartHeightSpinner?.value as? Int) != s.chartHeight
     }
 
     override fun apply() {
@@ -414,6 +427,7 @@ class ClaudeSettingsConfigurable : Configurable {
         colorLowPanel?.selectedColor?.let  { s.colorLow  = it }
         colorMidPanel?.selectedColor?.let  { s.colorMid  = it }
         colorHighPanel?.selectedColor?.let { s.colorHigh = it }
+        (chartHeightSpinner?.value as? Int)?.let { s.chartHeight = it }
         ClaudeApiService.getInstance().startPolling()
     }
 
@@ -437,6 +451,7 @@ class ClaudeSettingsConfigurable : Configurable {
         colorLowPanel?.selectedColor  = s.colorLow
         colorMidPanel?.selectedColor  = s.colorMid
         colorHighPanel?.selectedColor = s.colorHigh
+        chartHeightSpinner?.value     = s.chartHeight
         rebuildElementList()
         textFormatCombo?.isEnabled    = showStatusText
     }
@@ -448,7 +463,7 @@ class ClaudeSettingsConfigurable : Configurable {
         langCombo = null; notify5hSpinner = null; notify7dSpinner = null; statusLabel = null
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
         thresholdLowMidSpinner = null; thresholdMidHighSpinner = null; textFormatCombo = null
-        elementListContainer = null
+        chartHeightSpinner = null; elementListContainer = null
     }
 
     // ─────────────── Actions ───────────────

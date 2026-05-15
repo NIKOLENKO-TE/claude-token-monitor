@@ -41,6 +41,7 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var thresholdLowMid: Int = 80,
         var thresholdMidHigh: Int = 95,
         var historyData: String = "",
+        var chartHeight: Int = 28,
     )
 
     private var myState = State()
@@ -124,6 +125,10 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var historyData: String
         get() = myState.historyData
         set(value) { myState.historyData = value }
+
+    var chartHeight: Int
+        get() = myState.chartHeight
+        set(value) { myState.chartHeight = value }
 
     override fun getState(): State = myState
     override fun loadState(state: State) {

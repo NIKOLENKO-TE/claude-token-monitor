@@ -10,28 +10,14 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.*
 import java.time.Instant
-import javax.swing.JButton
 import javax.swing.JPanel
 import javax.swing.Timer
 
 internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(BorderLayout()) {
 
-    private val contentPanel = ContentPanel(data)
-
     init {
         isOpaque = false
-        add(contentPanel, BorderLayout.CENTER)
-
-        val refreshBtn = JButton(S.refreshNow).apply {
-            isFocusable = false
-            addActionListener { ClaudeApiService.getInstance().fetchNow() }
-        }
-        val btnRow = JPanel(FlowLayout(FlowLayout.RIGHT, 8, 2)).apply {
-            isOpaque = false
-            border = JBUI.Borders.empty(0, 10, 4, 10)
-            add(refreshBtn)
-        }
-        add(btnRow, BorderLayout.SOUTH)
+        add(ContentPanel(data), BorderLayout.CENTER)
     }
 
     private class ContentPanel(private val data: TokenUsageData) : JPanel() {
@@ -77,7 +63,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 if (accountLabel.isNotBlank()) v += 18
                 if (hasInfo) v += 20
                 if (data.isUnified && data.unifiedStatus.isNotBlank()) v += 20
-                if (ClaudeApiService.getInstance().history.size >= 3) v += 58
+                if (ClaudeApiService.getInstance().history.size >= 3) v += ClaudeSettings.getInstance().chartHeight + 30
                 v
             }
             return Dimension(CONTENT_W + ins.left + ins.right, h + ins.top + ins.bottom)
@@ -229,7 +215,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             // Sparkline
             val hist = ClaudeApiService.getInstance().history
             if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3) {
-                val chartH  = 28
+                val chartH  = ClaudeSettings.getInstance().chartHeight
                 val chartX  = ins.left
                 val chartW  = width - ins.left - ins.right
                 val marginL = 20
