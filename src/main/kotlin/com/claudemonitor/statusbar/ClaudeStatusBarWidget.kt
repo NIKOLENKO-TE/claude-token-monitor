@@ -248,10 +248,8 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
     override fun getPreferredSize(): Dimension {
         val s = ClaudeSettings.getInstance()
         var w = insets.left + insets.right
-        val hasVisibleRing = s.elementOrder.any {
-            (it == "ring5h" && s.showRing5h) || (it == "ring7d" && s.showRing7d)
-        }
-        if (s.showDot && !hasVisibleRing) w += WidgetRenderer.DOT_D + 4
+        val ring5hShown = s.showRing5h && "ring5h" in s.elementOrder
+        if (s.showDot && !ring5hShown) w += WidgetRenderer.DOT_D + 4
         for (id in s.elementOrder) {
             when (id) {
                 "ring5h" -> if (s.showRing5h) w += WidgetRenderer.D + WidgetRenderer.GAP
@@ -287,12 +285,10 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
             else -> dim
         }
 
-        // ── Standalone dot (only if no ring visible, clickable for refresh) ──
-        val hasVisibleRing = s.elementOrder.any {
-            (it == "ring5h" && s.showRing5h) || (it == "ring7d" && s.showRing7d)
-        }
+        // ── Standalone dot only when ring5h is not shown; inside ring5h when visible ──
+        val ring5hShown = s.showRing5h && "ring5h" in s.elementOrder
         var dotDrawn = false
-        if (s.showDot && !hasVisibleRing) {
+        if (s.showDot && !ring5hShown) {
             dotClickRect = Rectangle(x, 0, WidgetRenderer.DOT_D + 4, height)
             drawAnimatedDot(g2, x + WidgetRenderer.DOT_D / 2, cy, statusColor)
             x += WidgetRenderer.DOT_D + 4
@@ -316,7 +312,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                     }
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring5hFill(data), color)
                     if (s.showDot && !dotDrawn) {
-                        if (dotClickRect == null) dotClickRect = Rectangle(x, 0, WidgetRenderer.D, height)
+                        dotClickRect = Rectangle(x, 0, WidgetRenderer.D, height)
                         drawAnimatedDot(g2, x + WidgetRenderer.D / 2, cy, statusColor)
                         dotDrawn = true
                     }
@@ -350,11 +346,6 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                         else -> dim
                     }
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring7dFill(data), color)
-                    if (s.showDot && !dotDrawn) {
-                        if (dotClickRect == null) dotClickRect = Rectangle(x, 0, WidgetRenderer.D, height)
-                        drawAnimatedDot(g2, x + WidgetRenderer.D / 2, cy, statusColor)
-                        dotDrawn = true
-                    }
                     x += WidgetRenderer.D + WidgetRenderer.GAP
                 }
             }

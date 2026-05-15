@@ -46,8 +46,25 @@
           set the refresh interval, and link directly to the Anthropic console.
         </p>
 
-        <p><a href="https://buymeacoffee.com/nikolenkote">Support the author</a></p>
+        <br/>
+        <p>
+          ☕ <b><a href="https://buymeacoffee.com/nikolenkote">Buy me a coffee</a></b>
+          — if this plugin saves you time, a small tip keeps development going!
+        </p>
     ]]></description>
+
+    <change-notes><![CDATA[
+        <h3>1.0.63</h3>
+        <ul>
+          <li><b>Dot indicator merged into Ring 5h</b> — the center dot now lives inside the
+              5-hour ring. Click it to force an immediate refresh; it pulses while an update
+              is in progress.</li>
+          <li><b>Settings layout</b> — all toggle switches in the Appearance section are now
+              aligned in a strict grid, so controls line up cleanly on the left edge.</li>
+          <li><b>Bars row split</b> — "Bars 5h" and "Bars 7d" toggles are now on separate
+              rows for a more consistent layout.</li>
+        </ul>
+    ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
 

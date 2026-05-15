@@ -240,34 +240,15 @@ class ClaudeSettingsConfigurable : Configurable {
         }
         p.add(elemLabel)
 
-        elementListContainer = JPanel().apply {
-            layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            border = JBUI.Borders.empty(0, 0, 0, 0)
-        }
-        rebuildElementList()
-        p.add(elementListContainer!!)
-
-        // Dot indicator toggle (also serves as refresh — click dot in ring to refresh)
+        // Dot toggle — created once, reused across rebuilds
         val dotToggle = ToggleSwitch(showDot).also { showDotToggle = it }
-        dotToggle.addChangeListener {
-            showDot = dotToggle.isSelected
-            updatePreview()
-        }
-        val dotRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(dotToggle)
-            add(JLabel(S.showDotLabel))
-        }
-        p.add(dotRow)
+        dotToggle.addChangeListener { showDot = dotToggle.isSelected; updatePreview() }
 
-        // Token text toggle + format combo
+        // Text toggle + format combo — created once
         val textToggle = ToggleSwitch(showStatusText).also { showTextToggle = it }
         textFormatCombo = JComboBox(StatusTextFormat.entries.toTypedArray()).apply {
-            selectedItem  = s.textFormat
-            isEnabled     = showStatusText
+            selectedItem = s.textFormat
+            isEnabled    = showStatusText
         }
         textToggle.addChangeListener {
             showStatusText = textToggle.isSelected
@@ -275,14 +256,13 @@ class ClaudeSettingsConfigurable : Configurable {
             updatePreview()
         }
         textFormatCombo!!.addActionListener { updatePreview() }
-        val showTextRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply {
+
+        elementListContainer = JPanel(GridBagLayout()).apply {
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
-            add(textToggle)
-            add(JLabel(S.showTextLabel))
-            add(textFormatCombo!!)
         }
-        p.add(showTextRow)
+        rebuildElementList()
+        p.add(elementListContainer!!)
 
         // Color pickers
         colorLowPanel  = ColorPanel().apply { selectedColor = s.colorLow;  addActionListener { updatePreview() } }
@@ -334,65 +314,81 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun rebuildElementList() {
-        val container = elementListContainer ?: return
-        container.removeAll()
+        val c = elementListContainer ?: return
+        c.removeAll()
+        var gridRow = 0
+
         for (i in elementRows.indices) {
-            val row = buildElementRow(elementRows[i], i, elementRows.size)
-            row.alignmentX = Component.LEFT_ALIGNMENT
-            container.add(row)
+            val total = elementRows.size
+            val upBtn = JButton("↑").apply {
+                isEnabled = i > 0; preferredSize = Dimension(32, 20)
+                addActionListener {
+                    elementRows[i - 1] = elementRows[i].also { elementRows[i] = elementRows[i - 1] }
+                    rebuildElementList()
+                }
+            }
+            val downBtn = JButton("↓").apply {
+                isEnabled = i < total - 1; preferredSize = Dimension(32, 20)
+                addActionListener {
+                    elementRows[i + 1] = elementRows[i].also { elementRows[i] = elementRows[i + 1] }
+                    rebuildElementList()
+                }
+            }
+            val btnPanel = JPanel(FlowLayout(FlowLayout.LEFT, 2, 0)).apply { isOpaque = false; add(upBtn); add(downBtn) }
+
+            when (elementRows[i]) {
+                "ring5h" -> {
+                    val toggle = ToggleSwitch(showRing5h)
+                    toggle.addChangeListener { showRing5h = toggle.isSelected; updatePreview() }
+                    addGridRow(c, gridRow++, toggle, JLabel(S.ring5hLabel), btnPanel)
+                }
+                "ring7d" -> {
+                    val toggle = ToggleSwitch(showRing7d)
+                    toggle.addChangeListener { showRing7d = toggle.isSelected; updatePreview() }
+                    addGridRow(c, gridRow++, toggle, JLabel(S.ring7dLabel), btnPanel)
+                }
+                "bars" -> {
+                    val t5h = ToggleSwitch(showBar5h)
+                    val t7d = ToggleSwitch(showBar7d)
+                    t5h.addChangeListener { showBar5h = t5h.isSelected; updatePreview() }
+                    t7d.addChangeListener { showBar7d = t7d.isSelected; updatePreview() }
+                    addGridRow(c, gridRow++, t5h, JLabel("${S.barsLabel} ${S.bar5hLabel}"), btnPanel)
+                    addGridRow(c, gridRow++, t7d, JLabel("${S.barsLabel} ${S.bar7dLabel}"), null)
+                }
+            }
         }
-        container.revalidate()
-        container.repaint()
+
+        // Fixed rows: dot and text — below the reorderable elements
+        val dotT = showDotToggle ?: return
+        addGridRow(c, gridRow++, dotT, JLabel(S.showDotLabel), null)
+
+        val textT = showTextToggle ?: return
+        val textContent = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
+            isOpaque = false
+            add(JLabel(S.showTextLabel))
+            textFormatCombo?.let { add(it) }
+        }
+        addGridRow(c, gridRow, textT, textContent, null)
+
+        c.revalidate()
+        c.repaint()
         updatePreview()
     }
 
-    private fun buildElementRow(id: String, index: Int, total: Int): JPanel {
-        val row = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply { isOpaque = false }
-
-        when (id) {
-            "ring5h" -> {
-                val toggle = ToggleSwitch(showRing5h)
-                toggle.addChangeListener { showRing5h = toggle.isSelected; updatePreview() }
-                row.add(toggle)
-                row.add(JLabel(S.ring5hLabel))
-            }
-            "ring7d" -> {
-                val toggle = ToggleSwitch(showRing7d)
-                toggle.addChangeListener { showRing7d = toggle.isSelected; updatePreview() }
-                row.add(toggle)
-                row.add(JLabel(S.ring7dLabel))
-            }
-            "bars" -> {
-                val toggle5h = ToggleSwitch(showBar5h)
-                val toggle7d = ToggleSwitch(showBar7d)
-                toggle5h.addChangeListener { showBar5h = toggle5h.isSelected; updatePreview() }
-                toggle7d.addChangeListener { showBar7d = toggle7d.isSelected; updatePreview() }
-                row.add(toggle5h)
-                row.add(JLabel("${S.barsLabel} ${S.bar5hLabel}"))
-                row.add(toggle7d)
-                row.add(JLabel(S.bar7dLabel))
-            }
-        }
-
-        val upBtn = JButton("↑").apply {
-            isEnabled = index > 0
-            preferredSize = Dimension(36, 22)
-            addActionListener {
-                elementRows[index - 1] = elementRows[index].also { elementRows[index] = elementRows[index - 1] }
-                rebuildElementList()
-            }
-        }
-        val downBtn = JButton("↓").apply {
-            isEnabled = index < total - 1
-            preferredSize = Dimension(36, 22)
-            addActionListener {
-                elementRows[index + 1] = elementRows[index].also { elementRows[index] = elementRows[index + 1] }
-                rebuildElementList()
-            }
-        }
-        row.add(upBtn)
-        row.add(downBtn)
-        return row
+    private fun addGridRow(c: JPanel, row: Int, toggle: ToggleSwitch, content: JComponent, buttons: JPanel?) {
+        c.add(toggle, GridBagConstraints().apply {
+            gridx = 0; gridy = row; weightx = 0.0; fill = GridBagConstraints.NONE
+            anchor = GridBagConstraints.WEST; insets = Insets(2, 6, 2, 4)
+        })
+        c.add(content, GridBagConstraints().apply {
+            gridx = 1; gridy = row; weightx = 1.0; fill = GridBagConstraints.HORIZONTAL
+            anchor = GridBagConstraints.WEST; insets = Insets(2, 0, 2, 4)
+        })
+        val btn: JComponent = buttons ?: JPanel().apply { isOpaque = false; preferredSize = Dimension(68, 20) }
+        c.add(btn, GridBagConstraints().apply {
+            gridx = 2; gridy = row; weightx = 0.0; fill = GridBagConstraints.NONE
+            anchor = GridBagConstraints.WEST; insets = Insets(2, 0, 2, 0)
+        })
     }
 
     private fun updatePreview() {
