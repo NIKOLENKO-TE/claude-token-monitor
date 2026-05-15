@@ -3,8 +3,48 @@
     <name>Claude Token Monitor</name>
     <vendor>Claude Monitor</vendor>
     <description><![CDATA[
-        Shows Anthropic Claude API rate limit usage (tokens &amp; requests remaining) in the IDE status bar.<br>
-        Configure your API key in <b>Settings → Tools → Claude Token Monitor</b>.
+        <p>
+          Track your Claude API rate limits in real time — right from the IDE status bar.
+          No more switching to the Anthropic console mid-session to check if you're about
+          to hit a quota.
+        </p>
+
+        <h3>What it does</h3>
+        <p>
+          Claude Token Monitor polls the Claude API in the background and displays your
+          current token and request usage as a compact widget in the status bar. A single
+          glance tells you how much of your quota is left and when it resets.
+        </p>
+
+        <h3>Key features</h3>
+        <ul>
+          <li><b>Live status bar widget</b> — color-coded indicator updates automatically
+              (green → orange → red as usage climbs)</li>
+          <li><b>Dual rolling-window tracking</b> — monitors both the 5-hour and 7-day
+              windows for Claude.ai Pro / OAuth accounts</li>
+          <li><b>Detailed hover popup</b> — shows tokens used, requests remaining,
+              percentage consumed, and exact reset times</li>
+          <li><b>API key &amp; OAuth support</b> — works with standard <code>sk-ant-*</code>
+              keys and Claude.ai Pro OAuth tokens;
+              one-click autofill from your local Claude CLI credentials</li>
+          <li><b>Configurable polling interval</b> — 10 s to 3600 s, default 30 s</li>
+          <li><b>Zero external dependencies</b> — lightweight, no third-party libraries</li>
+          <li><b>Multilingual UI</b> — English, Ukrainian, and German</li>
+        </ul>
+
+        <h3>How it works</h3>
+        <p>
+          The plugin sends a minimal test request to the Claude API at a configurable
+          interval and reads the rate-limit headers returned by Anthropic. It always
+          selects the cheapest available model (Claude Haiku) for polling so overhead
+          is negligible.
+        </p>
+
+        <h3>Configuration</h3>
+        <p>
+          Open <b>Tools → Claude Token Monitor</b> to enter your API key or OAuth token,
+          set the refresh interval, and link directly to the Anthropic console.
+        </p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>

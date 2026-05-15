@@ -2,8 +2,8 @@ import java.util.Properties
 
 plugins {
     id("java")
-    id("org.jetbrains.kotlin.jvm") version "1.9.25"
-    id("org.jetbrains.intellij.platform") version "2.3.0"
+    id("org.jetbrains.kotlin.jvm") version "2.1.0"
+    id("org.jetbrains.intellij.platform") version "2.5.0"
 }
 
 // Auto-increment build number when running buildPlugin
@@ -57,7 +57,7 @@ intellijPlatform {
     pluginConfiguration {
         name = "Claude Token Monitor"
         version = project.version.toString()
-        description = "Shows Anthropic Claude API token rate limits in the IDE status bar"
+        description = "Real-time Claude API rate-limit monitor in your IDE status bar. Track token and request usage with color-coded indicators and a detailed hover popup."
 
         ideaVersion {
             sinceBuild = "241"
