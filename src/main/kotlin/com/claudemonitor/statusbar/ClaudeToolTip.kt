@@ -164,10 +164,11 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.color = dim
                 g2.drawString(statusStr, ins.left + 13, y + fm.ascent)
 
-                // Animated dot indicator (same as status bar widget), right-aligned
+                // Animated dot indicator right after the status text
                 val dotStatusColor = utilizationColor(data.unified5hUtilization.toFloat())
                 val dotR = WidgetRenderer.DOT_D / 2
-                WidgetRenderer.drawDot(g2, width - ins.right - dotR - 2, y + fm.height / 2,
+                val textEndX = ins.left + 13 + fm.stringWidth(statusStr)
+                WidgetRenderer.drawDot(g2, textEndX + dotR + 6, y + fm.height / 2,
                     dotStatusColor, dotPhase, ClaudeApiService.getInstance().isFetching)
 
                 y += fm.height + 6
