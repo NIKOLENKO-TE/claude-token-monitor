@@ -43,6 +43,7 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var historyData: String = "",
         var chartHeight: Int = 28,
         var showDot: Boolean = true,
+        var showPopupDot: Boolean = true,
     )
 
     private var myState = State()
@@ -134,6 +135,10 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var showDot: Boolean
         get() = myState.showDot
         set(value) { myState.showDot = value }
+
+    var showPopupDot: Boolean
+        get() = myState.showPopupDot
+        set(value) { myState.showPopupDot = value }
 
     override fun getState(): State = myState
     override fun loadState(state: State) {

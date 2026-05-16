@@ -84,6 +84,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private var elementListContainer: JPanel? = null
     private var showTextToggle: ToggleSwitch? = null
     private var showDotToggle: ToggleSwitch? = null
+    private var showPopupDotToggle: ToggleSwitch? = null
 
     private var showRing5h = true
     private var showRing7d = true
@@ -91,6 +92,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showBar7d  = true
     private var showStatusText = false
     private var showDot    = true
+    private var showPopupDot = true
     private var elementRows = mutableListOf("ring5h", "bars", "ring7d")
 
     companion object {
@@ -201,6 +203,7 @@ class ClaudeSettingsConfigurable : Configurable {
         showBar7d     = s.showBar7d
         showStatusText = s.showStatusText
         showDot       = s.showDot
+        showPopupDot  = s.showPopupDot
         elementRows   = s.elementOrder.toMutableList()
 
         val p = JPanel()
@@ -243,6 +246,9 @@ class ClaudeSettingsConfigurable : Configurable {
         // Dot toggle — created once, reused across rebuilds
         val dotToggle = ToggleSwitch(showDot).also { showDotToggle = it }
         dotToggle.addChangeListener { showDot = dotToggle.isSelected; updatePreview() }
+
+        val popupDotToggle = ToggleSwitch(showPopupDot).also { showPopupDotToggle = it }
+        popupDotToggle.addChangeListener { showPopupDot = popupDotToggle.isSelected }
 
         // Text toggle + format combo — created once
         val textToggle = ToggleSwitch(showStatusText).also { showTextToggle = it }
@@ -362,6 +368,9 @@ class ClaudeSettingsConfigurable : Configurable {
         val dotT = showDotToggle ?: return
         addGridRow(c, gridRow++, dotT, JLabel(S.showDotLabel), null)
 
+        val popupDotT = showPopupDotToggle ?: return
+        addGridRow(c, gridRow++, popupDotT, JLabel(S.showPopupDotLabel), null)
+
         val textT = showTextToggle ?: return
         val textContent = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
             isOpaque = false
@@ -465,6 +474,7 @@ class ClaudeSettingsConfigurable : Configurable {
             || showBar7d     != s.showBar7d
             || showStatusText != s.showStatusText
             || showDot       != s.showDot
+            || showPopupDot  != s.showPopupDot
             || elementRows   != s.elementOrder
             || colorLowPanel?.selectedColor  != s.colorLow
             || colorMidPanel?.selectedColor  != s.colorMid
@@ -489,6 +499,7 @@ class ClaudeSettingsConfigurable : Configurable {
         s.showBar7d              = showBar7d
         s.showStatusText         = showStatusText
         s.showDot                = showDot
+        s.showPopupDot           = showPopupDot
         s.elementOrder           = elementRows.toList()
         colorLowPanel?.selectedColor?.let  { s.colorLow  = it }
         colorMidPanel?.selectedColor?.let  { s.colorMid  = it }
@@ -514,13 +525,15 @@ class ClaudeSettingsConfigurable : Configurable {
         showBar7d                     = s.showBar7d
         showStatusText                = s.showStatusText
         showDot                       = s.showDot
+        showPopupDot                  = s.showPopupDot
         elementRows                   = s.elementOrder.toMutableList()
         colorLowPanel?.selectedColor  = s.colorLow
         colorMidPanel?.selectedColor  = s.colorMid
         colorHighPanel?.selectedColor = s.colorHigh
         chartHeightSpinner?.value     = s.chartHeight
         showTextToggle?.isSelected    = showStatusText
-        showDotToggle?.isSelected     = showDot
+        showDotToggle?.isSelected      = showDot
+        showPopupDotToggle?.isSelected = showPopupDot
         rebuildElementList()
         textFormatCombo?.isEnabled    = showStatusText
     }
@@ -533,7 +546,7 @@ class ClaudeSettingsConfigurable : Configurable {
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
         thresholdLowMidSpinner = null; thresholdMidHighSpinner = null; textFormatCombo = null
         chartHeightSpinner = null; elementListContainer = null
-        showTextToggle = null; showDotToggle = null
+        showTextToggle = null; showDotToggle = null; showPopupDotToggle = null
     }
 
     // ─────────────── Actions ───────────────

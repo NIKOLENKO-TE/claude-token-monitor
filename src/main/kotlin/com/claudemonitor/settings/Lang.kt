@@ -286,6 +286,11 @@ object S {
         Language.UK -> "Показати індикатор-точку (клік — оновити)"
         Language.DE -> "Punkt-Indikator anzeigen (klicken zum Aktualisieren)"
     }
+    val showPopupDotLabel: String get() = when (l) {
+        Language.EN -> "Show dot in popup ring"
+        Language.UK -> "Показати точку в кільці попапу"
+        Language.DE -> "Punkt im Popup-Ring anzeigen"
+    }
 
     // Feature 7 — text format options
     val textFormatPercent: String get() = when (l) {
@@ -401,5 +406,15 @@ object S {
         Language.EN -> "OAuth token expired — use ⚡ Auto-fill to refresh"
         Language.UK -> "OAuth-токен прострочено — оновіть через ⚡ Автозаповнення"
         Language.DE -> "OAuth-Token abgelaufen — ⚡ Auto-Ausfüllen zum Erneuern"
+    }
+    val popupOAuthExpiredError: String get() = when (l) {
+        Language.EN -> "Session token expired"
+        Language.UK -> "Сесійний токен прострочено"
+        Language.DE -> "Sitzungstoken abgelaufen"
+    }
+    val popupLoginHint: String get() = when (l) {
+        Language.EN -> "Run /login in Claude terminal to restore"
+        Language.UK -> "Запустіть /login у терміналі Claude"
+        Language.DE -> "/login im Claude-Terminal ausführen"
     }
 }

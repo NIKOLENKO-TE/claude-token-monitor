@@ -164,13 +164,6 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.color = dim
                 g2.drawString(statusStr, ins.left + 13, y + fm.ascent)
 
-                // Animated dot indicator right after the status text
-                val dotStatusColor = utilizationColor(data.unified5hUtilization.toFloat())
-                val dotR = WidgetRenderer.DOT_D / 2
-                val textEndX = ins.left + 13 + fm.stringWidth(statusStr)
-                WidgetRenderer.drawDot(g2, textEndX + dotR + 6, y + fm.height / 2,
-                    dotStatusColor, dotPhase, ClaudeApiService.getInstance().isFetching)
-
                 y += fm.height + 6
             }
 
@@ -238,6 +231,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
                 drawLargeRing(g2, ins.left,                     ringCy, leftFill  * eased, utilizationColor(leftUtil),  leftLabel,  base, leftCountdown)
                 drawLargeRing(g2, width - ins.right - RING_D,   ringCy, rightFill * eased, utilizationColor(rightUtil), rightLabel, base, rightCountdown)
+
+                if (ClaudeSettings.getInstance().showPopupDot) {
+                    val dotColor = utilizationColor(data.unified5hUtilization.toFloat())
+                    val rightRingCx = width - ins.right - RING_D + RING_D / 2
+                    WidgetRenderer.drawDot(g2, rightRingCx, ringCy, dotColor, dotPhase,
+                        ClaudeApiService.getInstance().isFetching)
+                }
             }
 
             // Sparkline chart
