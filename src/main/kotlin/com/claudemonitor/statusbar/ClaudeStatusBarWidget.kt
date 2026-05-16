@@ -299,7 +299,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
             else -> dim
         }
 
-        // ── Standalone dot only when ring5h is not shown; inside ring5h when visible ──
+        // ── Standalone dot when ring5h is not shown (fallback) ──
         val ring5hShown = s.showRing5h && "ring5h" in s.elementOrder
         var dotDrawn = false
         if (s.showDot && !ring5hShown) {
@@ -325,11 +325,6 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                         else -> dim
                     }
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring5hFill(data), color)
-                    if (s.showDot && !dotDrawn) {
-                        dotClickRect = Rectangle(x, 0, WidgetRenderer.D, height)
-                        drawAnimatedDot(g2, x + WidgetRenderer.D / 2, cy, statusColor)
-                        dotDrawn = true
-                    }
                     x += WidgetRenderer.D + WidgetRenderer.GAP
                 }
                 "bars" -> if (s.showBar5h || s.showBar7d) {

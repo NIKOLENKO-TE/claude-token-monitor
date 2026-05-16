@@ -157,12 +157,17 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     ("limit" in data.unifiedStatus && "within" !in data.unifiedStatus) -> Color(0xF59E0B)
                     else -> Color(0x22C55E)
                 }
+                val animD = WidgetRenderer.DOT_D
+                val animColor = utilizationColor(data.unified5hUtilization.toFloat())
+                WidgetRenderer.drawDot(g2, ins.left + animD / 2, y + 6, animColor, dotPhase,
+                    ClaudeApiService.getInstance().isFetching)
+                val statusX = ins.left + animD + 5
                 g2.color = dotColor
-                g2.fillOval(ins.left, y + 2, 8, 8)
+                g2.fillOval(statusX, y + 2, 8, 8)
                 g2.font = base.deriveFont(Font.PLAIN, 10f)
                 val fm = g2.fontMetrics
                 g2.color = dim
-                g2.drawString(statusStr, ins.left + 13, y + fm.ascent)
+                g2.drawString(statusStr, statusX + 13, y + fm.ascent)
 
                 y += fm.height + 6
             }
@@ -232,12 +237,6 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 drawLargeRing(g2, ins.left,                     ringCy, leftFill  * eased, utilizationColor(leftUtil),  leftLabel,  base, leftCountdown)
                 drawLargeRing(g2, width - ins.right - RING_D,   ringCy, rightFill * eased, utilizationColor(rightUtil), rightLabel, base, rightCountdown)
 
-                if (ClaudeSettings.getInstance().showPopupDot) {
-                    val dotColor = utilizationColor(data.unified5hUtilization.toFloat())
-                    val rightRingCx = width - ins.right - RING_D + RING_D / 2
-                    WidgetRenderer.drawDot(g2, rightRingCx, ringCy, dotColor, dotPhase,
-                        ClaudeApiService.getInstance().isFetching)
-                }
             }
 
             // Sparkline chart
