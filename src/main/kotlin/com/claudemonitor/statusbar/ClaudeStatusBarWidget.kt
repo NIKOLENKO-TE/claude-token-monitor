@@ -92,6 +92,20 @@ object WidgetRenderer {
         (a.blue  + (b.blue  - a.blue)  * t).toInt().coerceIn(0, 255)
     )
 
+    fun drawDot(g2: Graphics2D, cx: Int, cy: Int, color: Color, phase: Float, isFetching: Boolean) {
+        val baseR = DOT_D / 2
+        if (isFetching) {
+            val s = kotlin.math.sin(phase.toDouble()).toFloat()
+            val r = (baseR * (1f + 0.35f * s)).toInt().coerceAtLeast(1)
+            val alpha = (185 + 70 * s).toInt().coerceIn(0, 255)
+            g2.color = Color(color.red, color.green, color.blue, alpha)
+            g2.fillOval(cx - r, cy - r, r * 2, r * 2)
+        } else {
+            g2.color = color
+            g2.fillOval(cx - baseR, cy - baseR, baseR * 2, baseR * 2)
+        }
+    }
+
     fun ring5hFill(data: TokenUsageData): Float = when {
         data.error != null -> 0f
         data.isUnified -> {
@@ -372,17 +386,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     // ── Dot inside ring: pulses when fetching, clickable for refresh ─────────
     private fun drawAnimatedDot(g2: Graphics2D, cx: Int, cy: Int, color: Color) {
-        val baseR = WidgetRenderer.DOT_D / 2
-        if (ClaudeApiService.getInstance().isFetching) {
-            val s = sin(animPhase.toDouble()).toFloat()
-            val r = (baseR * (1f + 0.35f * s)).toInt().coerceAtLeast(1)
-            val alpha = (185 + 70 * s).toInt().coerceIn(0, 255)
-            g2.color = Color(color.red, color.green, color.blue, alpha)
-            g2.fillOval(cx - r, cy - r, r * 2, r * 2)
-        } else {
-            g2.color = color
-            g2.fillOval(cx - baseR, cy - baseR, baseR * 2, baseR * 2)
-        }
+        WidgetRenderer.drawDot(g2, cx, cy, color, animPhase, ClaudeApiService.getInstance().isFetching)
     }
 
     private fun formatStatusText(data: TokenUsageData, fmt: StatusTextFormat): String {

@@ -30,10 +30,18 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
         }
 
         private var anim = 0f
-        private val ticker = Timer(16) { e ->
-            anim = (anim + 0.055f).coerceAtMost(1f)
-            repaint()
-            if (anim >= 1f) (e.source as Timer).stop()
+        private var dotPhase = 0f
+        private val ticker = Timer(16) { _ ->
+            var dirty = false
+            if (anim < 1f) {
+                anim = (anim + 0.055f).coerceAtMost(1f)
+                dirty = true
+            }
+            if (ClaudeApiService.getInstance().isFetching) {
+                dotPhase = (dotPhase + 0.08f) % (2f * Math.PI.toFloat())
+                dirty = true
+            }
+            if (dirty) repaint()
         }
 
         init {
@@ -44,6 +52,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
         override fun addNotify() {
             super.addNotify()
             anim = 0f
+            dotPhase = 0f
             ticker.restart()
         }
 
@@ -56,7 +65,9 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             val ins = insets
             val accountLabel = ClaudeSettings.getInstance().accountLabel
             val hasData = data.isUnified || data.tokensRemaining >= 0
-            val h = if (!hasData) 38 else {
+            val h = if (data.error != null) {
+                if (accountLabel.isNotBlank()) 90 else 74
+            } else if (!hasData) 38 else {
                 var v = 130
                 if (accountLabel.isNotBlank()) v += 18
                 if (data.isUnified && data.unifiedStatus.isNotBlank()) v += 20
@@ -97,7 +108,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     data.connectionType.takeIf { it.isNotBlank() },
                     data.modelId.takeIf { it.isNotBlank() }
                 ).joinToString(" · ")
-            } else if (data.isUnified) S.popupTitleOAuth else S.popupTitleApiKey
+            } else if (data.isUnified || data.connectionType == "Claude.ai Pro") S.popupTitleOAuth else S.popupTitleApiKey
             g2.drawString(title, ins.left, y + titleFm.ascent)
             y += titleFm.height + 3
 
@@ -118,6 +129,25 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.drawLine(ins.left, y, width - ins.right, y)
             y += 10
 
+            // Error state
+            if (data.error != null) {
+                val isOAuth = data.connectionType == "Claude.ai Pro"
+                val errorText = if (isOAuth) S.popupOAuthExpiredError else data.error
+                g2.font = base.deriveFont(Font.BOLD, 11f)
+                val errFm = g2.fontMetrics
+                g2.color = Color(0xEF4444)
+                g2.drawString(errorText, ins.left, y + errFm.ascent)
+                y += errFm.height + 8
+                if (isOAuth) {
+                    g2.font = base.deriveFont(Font.PLAIN, 10f)
+                    val hintFm = g2.fontMetrics
+                    g2.color = dim
+                    g2.drawString(S.popupLoginHint, ins.left, y + hintFm.ascent)
+                }
+                g2.dispose()
+                return
+            }
+
             // Status badge (OAuth only)
             if (data.isUnified && data.unifiedStatus.isNotBlank()) {
                 val statusStr = data.unifiedStatus.replace("_", " ")
@@ -133,6 +163,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 val fm = g2.fontMetrics
                 g2.color = dim
                 g2.drawString(statusStr, ins.left + 13, y + fm.ascent)
+
+                // Animated dot indicator (same as status bar widget), right-aligned
+                val dotStatusColor = utilizationColor(data.unified5hUtilization.toFloat())
+                val dotR = WidgetRenderer.DOT_D / 2
+                WidgetRenderer.drawDot(g2, width - ins.right - dotR - 2, y + fm.height / 2,
+                    dotStatusColor, dotPhase, ClaudeApiService.getInstance().isFetching)
+
                 y += fm.height + 6
             }
 
