@@ -49,6 +49,8 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var indicatorStroke: Int = 2,
         var colorError: Int = 0xEF4444,
         var colorIdle: Int = 0x646464,
+        var barLength: Int = 70,
+        var barThickness: Int = 8,
     )
 
     private var myState = State()
@@ -164,6 +166,14 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var colorIdle: Color
         get() = Color(myState.colorIdle)
         set(value) { myState.colorIdle = value.rgb and 0xFFFFFF }
+
+    var barLength: Int
+        get() = myState.barLength.coerceIn(20, 200)
+        set(value) { myState.barLength = value.coerceIn(20, 200) }
+
+    var barThickness: Int
+        get() = myState.barThickness.coerceIn(2, 30)
+        set(value) { myState.barThickness = value.coerceIn(2, 30) }
 
     override fun getState(): State = myState
     override fun loadState(state: State) {

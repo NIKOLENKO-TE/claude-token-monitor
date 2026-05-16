@@ -25,6 +25,8 @@ class WidgetPreviewPanel : JPanel() {
     var indicatorStroke = 2
     var colorError = Color(0xEF4444)
     var colorIdle  = Color(0x646464)
+    var barLength = 70
+    var barThickness = 8
 
     // Fixed demo fill values to show all three color zones
     private val FILL_LOW  = 0.42f
@@ -51,7 +53,6 @@ class WidgetPreviewPanel : JPanel() {
 
         val D           = WidgetRenderer.D
         val GAP         = WidgetRenderer.GAP
-        val BAR_W       = WidgetRenderer.BAR_W
         val BAR_H       = WidgetRenderer.BAR_H
         val BAR_GAP     = WidgetRenderer.BAR_GAP
         val STROKE      = ringStroke.toFloat()
@@ -63,8 +64,8 @@ class WidgetPreviewPanel : JPanel() {
 
         val cy = height / 2
         val onlyOneBar = showBar5h xor showBar7d
-        val barH  = if (onlyOneBar) height else BAR_H
-        val bar1y = if (onlyOneBar) 0 else cy - BAR_H - BAR_GAP / 2
+        val barH  = if (onlyOneBar) barThickness else BAR_H
+        val bar1y = if (onlyOneBar) cy - barThickness / 2 else cy - BAR_H - BAR_GAP / 2
         val bar2y = cy + BAR_GAP / 2
 
         // Calculate total width for centering
@@ -78,7 +79,7 @@ class WidgetPreviewPanel : JPanel() {
                     if (showBar5h) totalW += D + GAP
                     if (showBar7d) totalW += D + GAP
                 } else {
-                    if (showBar5h || showBar7d) totalW += BAR_W + GAP
+                    if (showBar5h || showBar7d) totalW += barLength + GAP
                 }
             }
         }
@@ -115,13 +116,13 @@ class WidgetPreviewPanel : JPanel() {
                 } else if (showBar5h || showBar7d) {
                     if (showBar5h) {
                         val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
-                        WidgetRenderer.drawBar(g2, x, bar1y, BAR_W, barH, FILL_LOW, color)
+                        WidgetRenderer.drawBar(g2, x, bar1y, barLength, barH, FILL_LOW, color)
                     }
                     if (showBar7d) {
                         val color = WidgetRenderer.utilizationColor(FILL_MID, colorLow, colorMid, colorHigh, thrLow, thrHigh)
-                        WidgetRenderer.drawBar(g2, x, bar2y, BAR_W, barH, FILL_MID, color)
+                        WidgetRenderer.drawBar(g2, x, bar2y, barLength, barH, FILL_MID, color)
                     }
-                    x += BAR_W + GAP
+                    x += barLength + GAP
                 }
                 "ring7d" -> if (showRing7d) {
                     val color = WidgetRenderer.utilizationColor(FILL_HIGH, colorLow, colorMid, colorHigh, thrLow, thrHigh)

@@ -436,6 +436,16 @@ object S {
         Language.UK -> "Висота графіку:"
         Language.DE -> "Sparkline-Höhe:"
     }
+    val barLengthLabel: String get() = when (l) {
+        Language.EN -> "Bar length:"
+        Language.UK -> "Довжина панелі:"
+        Language.DE -> "Balkenlänge:"
+    }
+    val barThicknessLabel: String get() = when (l) {
+        Language.EN -> "Bar thickness (1 bar):"
+        Language.UK -> "Товщина панелі (1 панель):"
+        Language.DE -> "Balkendicke (1 Balken):"
+    }
     val pixelsUnit: String get() = when (l) {
         Language.EN -> "px"; Language.UK -> "пкс"; Language.DE -> "px"
     }

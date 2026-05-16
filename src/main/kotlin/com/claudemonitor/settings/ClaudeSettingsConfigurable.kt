@@ -83,6 +83,8 @@ class ClaudeSettingsConfigurable : Configurable {
     private var chartHeightSpinner: JSpinner? = null
     private var ringStrokeSpinner: JSpinner? = null
     private var indicatorStrokeSpinner: JSpinner? = null
+    private var barLengthSpinner: JSpinner? = null
+    private var barThicknessSpinner: JSpinner? = null
     private var colorErrorPanel: ColorPanel? = null
     private var colorIdlePanel: ColorPanel? = null
     private var elementListContainer: JPanel? = null
@@ -322,6 +324,14 @@ class ClaudeSettingsConfigurable : Configurable {
         chartHeightSpinner = JSpinner(SpinnerNumberModel(s.chartHeight.coerceIn(20, 200), 20, 200, 4)).also {
             (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
         }
+        barLengthSpinner = JSpinner(SpinnerNumberModel(s.barLength.coerceIn(20, 200), 20, 200, 2)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { updatePreview() }
+        }
+        barThicknessSpinner = JSpinner(SpinnerNumberModel(s.barThickness.coerceIn(2, 30), 2, 30, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { updatePreview() }
+        }
 
         p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
             isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
@@ -330,6 +340,12 @@ class ClaudeSettingsConfigurable : Configurable {
             add(JLabel(S.indicatorStrokeLabel)); add(indicatorStrokeSpinner!!); add(JLabel(S.pixelsUnit))
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.chartHeightLabel));     add(chartHeightSpinner!!);     add(JLabel(S.pixelsUnit))
+        })
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.barLengthLabel));    add(barLengthSpinner!!);    add(JLabel(S.pixelsUnit))
+            add(Box.createHorizontalStrut(8))
+            add(JLabel(S.barThicknessLabel)); add(barThicknessSpinner!!); add(JLabel(S.pixelsUnit))
         })
 
         return p
@@ -479,6 +495,8 @@ class ClaudeSettingsConfigurable : Configurable {
         p.indicatorStroke  = (indicatorStrokeSpinner?.value as? Int) ?: 2
         p.colorError       = colorErrorPanel?.selectedColor ?: Color(0xEF4444)
         p.colorIdle        = colorIdlePanel?.selectedColor  ?: Color(0x646464)
+        p.barLength        = (barLengthSpinner?.value as? Int) ?: 70
+        p.barThickness     = (barThicknessSpinner?.value as? Int) ?: 8
         p.refresh()
     }
 
@@ -550,6 +568,8 @@ class ClaudeSettingsConfigurable : Configurable {
             || (indicatorStrokeSpinner?.value as? Int) != s.indicatorStroke
             || colorErrorPanel?.selectedColor != s.colorError
             || colorIdlePanel?.selectedColor  != s.colorIdle
+            || (barLengthSpinner?.value as? Int) != s.barLength
+            || (barThicknessSpinner?.value as? Int) != s.barThickness
     }
 
     override fun apply() {
@@ -580,6 +600,8 @@ class ClaudeSettingsConfigurable : Configurable {
         (indicatorStrokeSpinner?.value as? Int)?.let { s.indicatorStroke = it }
         colorErrorPanel?.selectedColor?.let { s.colorError = it }
         colorIdlePanel?.selectedColor?.let  { s.colorIdle  = it }
+        (barLengthSpinner?.value as? Int)?.let { s.barLength = it }
+        (barThicknessSpinner?.value as? Int)?.let { s.barThickness = it }
         ClaudeApiService.getInstance().startPolling()
     }
 
@@ -611,6 +633,8 @@ class ClaudeSettingsConfigurable : Configurable {
         indicatorStrokeSpinner?.value  = s.indicatorStroke
         colorErrorPanel?.selectedColor = s.colorError
         colorIdlePanel?.selectedColor  = s.colorIdle
+        barLengthSpinner?.value        = s.barLength
+        barThicknessSpinner?.value     = s.barThickness
         showTextToggle?.isSelected    = showStatusText
         showDotToggle?.isSelected      = showDot
         showPopupDotToggle?.isSelected = showPopupDot
@@ -629,6 +653,7 @@ class ClaudeSettingsConfigurable : Configurable {
         chartHeightSpinner = null; ringStrokeSpinner = null; indicatorStrokeSpinner = null
         colorErrorPanel = null; colorIdlePanel = null; elementListContainer = null
         showTextToggle = null; showDotToggle = null; showPopupDotToggle = null; barsAsRingsToggle = null
+        barLengthSpinner = null; barThicknessSpinner = null
     }
 
     // ─────────────── Actions ───────────────

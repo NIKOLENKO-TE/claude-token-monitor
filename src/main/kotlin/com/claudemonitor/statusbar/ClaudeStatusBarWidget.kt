@@ -279,7 +279,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                     if (s.showBar5h) w += WidgetRenderer.D + WidgetRenderer.GAP
                     if (s.showBar7d) w += WidgetRenderer.D + WidgetRenderer.GAP
                 } else {
-                    if (s.showBar5h || s.showBar7d) w += WidgetRenderer.BAR_W + WidgetRenderer.GAP
+                    if (s.showBar5h || s.showBar7d) w += s.barLength + WidgetRenderer.GAP
                 }
             }
         }
@@ -320,8 +320,8 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         }
 
         val onlyOneBar = s.showBar5h xor s.showBar7d
-        val barH  = if (onlyOneBar) height else WidgetRenderer.BAR_H
-        val bar1y = if (onlyOneBar) 0 else cy - WidgetRenderer.BAR_H - WidgetRenderer.BAR_GAP / 2
+        val barH  = if (onlyOneBar) s.barThickness else WidgetRenderer.BAR_H
+        val bar1y = if (onlyOneBar) cy - s.barThickness / 2 else cy - WidgetRenderer.BAR_H - WidgetRenderer.BAR_GAP / 2
         val bar2y = cy + WidgetRenderer.BAR_GAP / 2
 
         for (id in s.elementOrder) {
@@ -367,7 +367,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                                 WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
                             else -> dim
                         }
-                        WidgetRenderer.drawBar(g2, x, bar1y, WidgetRenderer.BAR_W, barH, WidgetRenderer.bar5hFill(data), color)
+                        WidgetRenderer.drawBar(g2, x, bar1y, s.barLength, barH, WidgetRenderer.bar5hFill(data), color)
                     }
                     if (s.showBar7d) {
                         val color = when {
@@ -375,9 +375,9 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                             data.isUnified -> WidgetRenderer.utilizationColor(data.unified7dUtilization.toFloat(), colorLow, colorMid, colorHigh)
                             else -> dim
                         }
-                        WidgetRenderer.drawBar(g2, x, bar2y, WidgetRenderer.BAR_W, barH, WidgetRenderer.bar7dFill(data), color)
+                        WidgetRenderer.drawBar(g2, x, bar2y, s.barLength, barH, WidgetRenderer.bar7dFill(data), color)
                     }
-                    x += WidgetRenderer.BAR_W + WidgetRenderer.GAP
+                    x += s.barLength + WidgetRenderer.GAP
                 }
                 "ring7d" -> if (s.showRing7d) {
                     val color = when {

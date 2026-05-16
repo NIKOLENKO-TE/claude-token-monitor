@@ -53,6 +53,15 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>1.0.80</h3>
+        <ul>
+          <li><b>Configurable bar length</b> — set the pixel width of progress bars via
+              the new <i>Bar length</i> spinner in Appearance → Size (20–200 px, default 70).</li>
+          <li><b>Configurable bar thickness (single bar)</b> — when only one bar (5h or 7d)
+              is enabled, its height is now controlled by the <i>Bar thickness (1 bar)</i>
+              spinner (2–30 px, default 8) instead of always stretching to full status-bar height.</li>
+          <li>Both settings update the live preview in real time.</li>
+        </ul>
         <h3>1.0.75</h3>
         <ul>
           <li><b>Bars-as-rings display mode</b> — progress bars can now be rendered as
