@@ -14,6 +14,7 @@ class WidgetPreviewPanel : JPanel() {
     var showBar7d  = true
     var showStatusText = false
     var showDot    = true
+    var barsAsRings = false
     var elementOrder = mutableListOf("ring5h", "bars", "ring7d")
     var colorLow  = Color(0x22C55E)
     var colorMid  = Color(0xF59E0B)
@@ -72,7 +73,12 @@ class WidgetPreviewPanel : JPanel() {
             when (id) {
                 "ring5h" -> if (showRing5h) totalW += D + GAP
                 "ring7d" -> if (showRing7d) totalW += D + GAP
-                "bars"   -> if (showBar5h || showBar7d) totalW += BAR_W + GAP
+                "bars"   -> if (barsAsRings) {
+                    if (showBar5h) totalW += D + GAP
+                    if (showBar7d) totalW += D + GAP
+                } else {
+                    if (showBar5h || showBar7d) totalW += BAR_W + GAP
+                }
             }
         }
         if (showStatusText) totalW += WidgetRenderer.TEXT_W + GAP
@@ -104,7 +110,18 @@ class WidgetPreviewPanel : JPanel() {
                     }
                     x += D + GAP
                 }
-                "bars" -> if (showBar5h || showBar7d) {
+                "bars" -> if (barsAsRings) {
+                    if (showBar5h) {
+                        val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
+                        WidgetRenderer.drawRing(g2, x, cy, D, STROKE, FILL_LOW, color)
+                        x += D + GAP
+                    }
+                    if (showBar7d) {
+                        val color = WidgetRenderer.utilizationColor(FILL_MID, colorLow, colorMid, colorHigh, thrLow, thrHigh)
+                        WidgetRenderer.drawRing(g2, x, cy, D, STROKE, FILL_MID, color)
+                        x += D + GAP
+                    }
+                } else if (showBar5h || showBar7d) {
                     if (showBar5h) {
                         val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
                         WidgetRenderer.drawBar(g2, x, bar1y, BAR_W, barH, FILL_LOW, color)

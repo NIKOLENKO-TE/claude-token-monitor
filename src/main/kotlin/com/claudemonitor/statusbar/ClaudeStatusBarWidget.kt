@@ -268,7 +268,12 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
             when (id) {
                 "ring5h" -> if (s.showRing5h) w += WidgetRenderer.D + WidgetRenderer.GAP
                 "ring7d" -> if (s.showRing7d) w += WidgetRenderer.D + WidgetRenderer.GAP
-                "bars"   -> if (s.showBar5h || s.showBar7d) w += WidgetRenderer.BAR_W + WidgetRenderer.GAP
+                "bars"   -> if (s.barsAsRings) {
+                    if (s.showBar5h) w += WidgetRenderer.D + WidgetRenderer.GAP
+                    if (s.showBar7d) w += WidgetRenderer.D + WidgetRenderer.GAP
+                } else {
+                    if (s.showBar5h || s.showBar7d) w += WidgetRenderer.BAR_W + WidgetRenderer.GAP
+                }
             }
         }
         if (s.showStatusText) w += WidgetRenderer.TEXT_W + WidgetRenderer.GAP
@@ -327,7 +332,28 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring5hFill(data), color)
                     x += WidgetRenderer.D + WidgetRenderer.GAP
                 }
-                "bars" -> if (s.showBar5h || s.showBar7d) {
+                "bars" -> if (s.barsAsRings) {
+                    if (s.showBar5h) {
+                        val color = when {
+                            data.error != null -> Color(0xEF4444)
+                            data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
+                            data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
+                                WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
+                            else -> dim
+                        }
+                        WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.bar5hFill(data), color)
+                        x += WidgetRenderer.D + WidgetRenderer.GAP
+                    }
+                    if (s.showBar7d) {
+                        val color = when {
+                            data.error != null -> Color(0xEF4444)
+                            data.isUnified -> WidgetRenderer.utilizationColor(data.unified7dUtilization.toFloat(), colorLow, colorMid, colorHigh)
+                            else -> dim
+                        }
+                        WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.bar7dFill(data), color)
+                        x += WidgetRenderer.D + WidgetRenderer.GAP
+                    }
+                } else if (s.showBar5h || s.showBar7d) {
                     if (s.showBar5h) {
                         val color = when {
                             data.error != null -> Color(0xEF4444)

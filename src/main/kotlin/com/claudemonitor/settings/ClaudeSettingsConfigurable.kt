@@ -85,6 +85,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showTextToggle: ToggleSwitch? = null
     private var showDotToggle: ToggleSwitch? = null
     private var showPopupDotToggle: ToggleSwitch? = null
+    private var barsAsRingsToggle: ToggleSwitch? = null
 
     private var showRing5h = true
     private var showRing7d = true
@@ -93,6 +94,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showStatusText = false
     private var showDot    = true
     private var showPopupDot = true
+    private var barsAsRings = false
     private var elementRows = mutableListOf("ring5h", "bars", "ring7d")
 
     companion object {
@@ -204,6 +206,7 @@ class ClaudeSettingsConfigurable : Configurable {
         showStatusText = s.showStatusText
         showDot       = s.showDot
         showPopupDot  = s.showPopupDot
+        barsAsRings   = s.barsAsRings
         elementRows   = s.elementOrder.toMutableList()
 
         val p = JPanel()
@@ -249,6 +252,9 @@ class ClaudeSettingsConfigurable : Configurable {
 
         val popupDotToggle = ToggleSwitch(showPopupDot).also { showPopupDotToggle = it }
         popupDotToggle.addChangeListener { showPopupDot = popupDotToggle.isSelected }
+
+        val barsAsRingsT = ToggleSwitch(barsAsRings).also { barsAsRingsToggle = it }
+        barsAsRingsT.addChangeListener { barsAsRings = barsAsRingsT.isSelected; updatePreview() }
 
         // Text toggle + format combo — created once
         val textToggle = ToggleSwitch(showStatusText).also { showTextToggle = it }
@@ -360,6 +366,8 @@ class ClaudeSettingsConfigurable : Configurable {
                     t7d.addChangeListener { showBar7d = t7d.isSelected; updatePreview() }
                     addGridRow(c, gridRow++, t5h, JLabel("${S.barsLabel} ${S.bar5hLabel}"), btnPanel)
                     addGridRow(c, gridRow++, t7d, JLabel("${S.barsLabel} ${S.bar7dLabel}"), null)
+                    val brT = barsAsRingsToggle ?: return
+                    addGridRow(c, gridRow++, brT, JLabel(S.barsAsRingsLabel), null)
                 }
             }
         }
@@ -408,6 +416,7 @@ class ClaudeSettingsConfigurable : Configurable {
         p.showBar7d        = showBar7d
         p.showStatusText   = showStatusText
         p.showDot          = showDot
+        p.barsAsRings      = barsAsRings
         p.elementOrder     = elementRows.toMutableList()
         p.colorLow         = colorLowPanel?.selectedColor  ?: Color(0x22C55E)
         p.colorMid         = colorMidPanel?.selectedColor  ?: Color(0xF59E0B)
@@ -475,6 +484,7 @@ class ClaudeSettingsConfigurable : Configurable {
             || showStatusText != s.showStatusText
             || showDot       != s.showDot
             || showPopupDot  != s.showPopupDot
+            || barsAsRings   != s.barsAsRings
             || elementRows   != s.elementOrder
             || colorLowPanel?.selectedColor  != s.colorLow
             || colorMidPanel?.selectedColor  != s.colorMid
@@ -500,6 +510,7 @@ class ClaudeSettingsConfigurable : Configurable {
         s.showStatusText         = showStatusText
         s.showDot                = showDot
         s.showPopupDot           = showPopupDot
+        s.barsAsRings            = barsAsRings
         s.elementOrder           = elementRows.toList()
         colorLowPanel?.selectedColor?.let  { s.colorLow  = it }
         colorMidPanel?.selectedColor?.let  { s.colorMid  = it }
@@ -526,6 +537,7 @@ class ClaudeSettingsConfigurable : Configurable {
         showStatusText                = s.showStatusText
         showDot                       = s.showDot
         showPopupDot                  = s.showPopupDot
+        barsAsRings                   = s.barsAsRings
         elementRows                   = s.elementOrder.toMutableList()
         colorLowPanel?.selectedColor  = s.colorLow
         colorMidPanel?.selectedColor  = s.colorMid
@@ -534,6 +546,7 @@ class ClaudeSettingsConfigurable : Configurable {
         showTextToggle?.isSelected    = showStatusText
         showDotToggle?.isSelected      = showDot
         showPopupDotToggle?.isSelected = showPopupDot
+        barsAsRingsToggle?.isSelected  = barsAsRings
         rebuildElementList()
         textFormatCombo?.isEnabled    = showStatusText
     }
@@ -546,7 +559,7 @@ class ClaudeSettingsConfigurable : Configurable {
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
         thresholdLowMidSpinner = null; thresholdMidHighSpinner = null; textFormatCombo = null
         chartHeightSpinner = null; elementListContainer = null
-        showTextToggle = null; showDotToggle = null; showPopupDotToggle = null
+        showTextToggle = null; showDotToggle = null; showPopupDotToggle = null; barsAsRingsToggle = null
     }
 
     // ─────────────── Actions ───────────────
