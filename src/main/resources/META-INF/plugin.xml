@@ -9,6 +9,11 @@
           to hit a quota.
         </p>
 
+        <p>
+          ☕ <b><a href="https://buymeacoffee.com/nikolenkote">Buy me a coffee</a></b>
+          — if this plugin saves you time, a small tip keeps development going!
+        </p>
+
         <h3>What it does</h3>
         <p>
           Claude Token Monitor polls the Claude API in the background and displays your
@@ -45,15 +50,26 @@
           Open <b>Tools → Claude Token Monitor</b> to enter your API key or OAuth token,
           set the refresh interval, and link directly to the Anthropic console.
         </p>
-
-        <br/>
-        <p>
-          ☕ <b><a href="https://buymeacoffee.com/nikolenkote">Buy me a coffee</a></b>
-          — if this plugin saves you time, a small tip keeps development going!
-        </p>
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>1.0.75</h3>
+        <ul>
+          <li><b>Bars-as-rings display mode</b> — progress bars can now be rendered as
+              circular arcs that match the Ring 5h / Ring 7d style. Enable the toggle
+              under Bars in the Appearance settings.</li>
+          <li><b>Popup dot indicator</b> — an animated dot now appears in the popup status
+              badge. It pulses during a live poll and can be shown or hidden via the new
+              <i>Show dot in popup</i> toggle.</li>
+          <li><b>Redesigned Appearance settings</b> — the panel is reorganised into clearly
+              labelled sections (Elements, Colors, Size, Overlays). Color pickers and their
+              threshold percentages are merged into a single gradient-flow row
+              (Low → 80% → Mid → 95% → High), and stroke / chart-height spinners are
+              grouped into one Size row for a cleaner layout.</li>
+          <li><b>Single bar fills full height</b> — when only one progress bar (5h or 7d)
+              is enabled, it stretches to the full status-bar height, matching the visual
+              weight of the rings.</li>
+        </ul>
         <h3>1.0.63</h3>
         <ul>
           <li><b>Dot indicator merged into Ring 5h</b> — the center dot now lives inside the

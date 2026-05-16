@@ -320,9 +320,9 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         }
 
         val onlyOneBar = s.showBar5h xor s.showBar7d
-        val barH  = if (onlyOneBar) WidgetRenderer.BAR_H * 2 else WidgetRenderer.BAR_H
-        val bar1y = if (onlyOneBar) cy - barH / 2 else cy - WidgetRenderer.BAR_H - WidgetRenderer.BAR_GAP / 2
-        val bar2y = if (onlyOneBar) cy - barH / 2 else cy + WidgetRenderer.BAR_GAP / 2
+        val barH  = if (onlyOneBar) height else WidgetRenderer.BAR_H
+        val bar1y = if (onlyOneBar) 0 else cy - WidgetRenderer.BAR_H - WidgetRenderer.BAR_GAP / 2
+        val bar2y = cy + WidgetRenderer.BAR_GAP / 2
 
         for (id in s.elementOrder) {
             when (id) {

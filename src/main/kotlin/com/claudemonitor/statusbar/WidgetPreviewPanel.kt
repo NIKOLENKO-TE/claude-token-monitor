@@ -63,9 +63,9 @@ class WidgetPreviewPanel : JPanel() {
 
         val cy = height / 2
         val onlyOneBar = showBar5h xor showBar7d
-        val barH  = if (onlyOneBar) BAR_H * 2 else BAR_H
-        val bar1y = if (onlyOneBar) cy - barH / 2 else cy - BAR_H - BAR_GAP / 2
-        val bar2y = if (onlyOneBar) cy - barH / 2 else cy + BAR_GAP / 2
+        val barH  = if (onlyOneBar) height else BAR_H
+        val bar1y = if (onlyOneBar) 0 else cy - BAR_H - BAR_GAP / 2
+        val bar2y = cy + BAR_GAP / 2
 
         // Calculate total width for centering
         var totalW = 0
