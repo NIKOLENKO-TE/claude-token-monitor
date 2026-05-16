@@ -271,6 +271,12 @@ object S {
     val ring7dLabel: String get() = when (l) {
         Language.EN -> "Ring (7d)"; Language.UK -> "Кільце (7д)"; Language.DE -> "Ring (7d)"
     }
+    val ring5hShort: String get() = when (l) {
+        Language.EN -> "5h left"; Language.UK -> "5г зал."; Language.DE -> "5h frei"
+    }
+    val ring7dShort: String get() = when (l) {
+        Language.EN -> "7d left"; Language.UK -> "7д зал."; Language.DE -> "7d frei"
+    }
     val barsLabel: String get() = when (l) {
         Language.EN -> "Bars"; Language.UK -> "Панелі"; Language.DE -> "Balken"
     }

@@ -182,7 +182,7 @@ class ClaudeStatusBarWidget(private val project: Project) : CustomStatusBarWidge
 private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     private var hoverPopup: JBPopup? = null
-    private val hideDelay = Timer(200) { hidePopup() }.apply { isRepeats = false }
+    private val hideDelay = Timer(3000) { hidePopup() }.apply { isRepeats = false }
 
     // Animation state
     private var animPhase = 0f
@@ -271,19 +271,21 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         val s = ClaudeSettings.getInstance()
         var w = insets.left + insets.right
         if (s.showDot) w += WidgetRenderer.INDICATOR_D + 4
+        var trailingGap = 0
         for (id in s.elementOrder) {
             when (id) {
-                "ring5h" -> if (s.showRing5h) w += WidgetRenderer.D + WidgetRenderer.GAP
-                "ring7d" -> if (s.showRing7d) w += WidgetRenderer.D + WidgetRenderer.GAP
+                "ring5h" -> if (s.showRing5h) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
+                "ring7d" -> if (s.showRing7d) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
                 "bars"   -> if (s.barsAsRings) {
-                    if (s.showBar5h) w += WidgetRenderer.D + WidgetRenderer.GAP
-                    if (s.showBar7d) w += WidgetRenderer.D + WidgetRenderer.GAP
+                    if (s.showBar5h) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
+                    if (s.showBar7d) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
                 } else {
-                    if (s.showBar5h || s.showBar7d) w += s.barLength + WidgetRenderer.GAP
+                    if (s.showBar5h || s.showBar7d) { w += s.barLength + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
                 }
             }
         }
-        if (s.showStatusText) w += WidgetRenderer.TEXT_W + WidgetRenderer.GAP
+        if (s.showStatusText) { w += WidgetRenderer.TEXT_W + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
+        w -= trailingGap
         return Dimension(w, super.getPreferredSize().height)
     }
 
@@ -375,7 +377,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                             data.isUnified -> WidgetRenderer.utilizationColor(data.unified7dUtilization.toFloat(), colorLow, colorMid, colorHigh)
                             else -> dim
                         }
-                        WidgetRenderer.drawBar(g2, x, bar2y, s.barLength, barH, WidgetRenderer.bar7dFill(data), color)
+                        WidgetRenderer.drawBar(g2, x, if (onlyOneBar) bar1y else bar2y, s.barLength, barH, WidgetRenderer.bar7dFill(data), color)
                     }
                     x += s.barLength + WidgetRenderer.GAP
                 }

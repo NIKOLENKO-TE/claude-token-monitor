@@ -53,6 +53,21 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>1.0.93</h3>
+        <ul>
+          <li><b>Popup redesigned for Bars-as-Rings mode</b> — when <i>Bars as Rings</i> is
+              enabled, the hover popup now shows rings in a compact row instead of side rings
+              plus horizontal bars. OAuth accounts display four rings (5h indicator, 5h usage,
+              7d indicator, 7d usage); API-key accounts display two rings side by side.</li>
+          <li><b>Popup layout adapts to display mode</b> — popup height and ring arrangement
+              now automatically adjust based on whether Bars as Rings is on or off.</li>
+          <li><b>Popup stays open longer</b> — the popup now remains visible for 3 seconds
+              after the cursor leaves (was 200 ms), making it easier to read reset timers.</li>
+          <li><b>Widget width fix</b> — trailing gap after the last element is removed, so
+              the widget no longer has extra padding on the right.</li>
+          <li><b>Single-bar position fix</b> — when only the 7d bar is visible, it now
+              renders at the correct vertical position.</li>
+        </ul>
         <h3>1.0.80</h3>
         <ul>
           <li><b>Configurable bar length</b> — set the pixel width of progress bars via

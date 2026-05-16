@@ -22,11 +22,14 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
     private class ContentPanel(private val data: TokenUsageData) : JPanel() {
 
         companion object {
-            private const val RING_D      = 57
-            private const val RING_STROKE = 10f
-            private const val RING_SIDE_W = RING_D + 8   // 65
-            private const val CONTENT_W   = 310
-            private const val BARS_W      = CONTENT_W - RING_SIDE_W * 2  // 180
+            private const val POPUP_RING_D        = 80
+            private const val POPUP_RING_4_D       = 60
+            private const val RING_STROKE          = 10f
+            private const val RING_4_STROKE        = 8f
+            private const val POPUP_RING_SIDE_D    = 57
+            private const val POPUP_SIDE_RING_STROKE = 10f
+            private const val RING_SIDE_W          = POPUP_RING_SIDE_D + 8  // 65
+            private const val CONTENT_W            = 310
         }
 
         private var anim = 0f
@@ -68,11 +71,17 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             val h = if (data.error != null) {
                 if (accountLabel.isNotBlank()) 90 else 74
             } else if (!hasData) 38 else {
-                var v = 130
+                val s = ClaudeSettings.getInstance()
+                var v = when {
+                    s.barsAsRings && data.isUnified -> 130
+                    s.barsAsRings -> 148
+                    !s.barsAsRings && data.isUnified -> 130
+                    else -> 148
+                }
                 if (accountLabel.isNotBlank()) v += 18
                 if (data.isUnified && data.unifiedStatus.isNotBlank()) v += 20
                 if (ClaudeApiService.getInstance().history.size >= 3)
-                    v += ClaudeSettings.getInstance().chartHeight + 42
+                    v += s.chartHeight + 34
                 v
             }
             return Dimension(CONTENT_W + ins.left + ins.right, h + ins.top + ins.bottom)
@@ -85,19 +94,17 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
             g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
 
-            val ins   = insets
-            val fg    = UIUtil.getLabelForeground()
-            val dim   = JBColor(Color(0x787878), Color(0xA0A0A0))
-            val sep   = JBColor(Color(0xD0D0D0), Color(0x454545))
-            val base  = UIUtil.getLabelFont()
+            val ins  = insets
+            val fg   = UIUtil.getLabelForeground()
+            val dim  = JBColor(Color(0x787878), Color(0xA0A0A0))
+            val sep  = JBColor(Color(0xD0D0D0), Color(0x454545))
+            val base = UIUtil.getLabelFont()
 
-            val barsLeft  = ins.left + RING_SIDE_W
-            val barsRight = width - ins.right - RING_SIDE_W
             val accountLabel = ClaudeSettings.getInstance().accountLabel
 
             var y = ins.top
 
-            // Title — dynamic for OAuth (connectionType · status · modelId), static for API key
+            // Title
             val titleIsComposite = data.isUnified &&
                 (data.connectionType.isNotBlank() || data.modelId.isNotBlank())
             g2.font = base.deriveFont(Font.BOLD, if (titleIsComposite) 10f else 12f)
@@ -173,32 +180,64 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 val fm = g2.fontMetrics
                 g2.color = dim
                 g2.drawString(statusStr, statusX + 13, y + fm.ascent)
-
                 y += fm.height + 6
             }
 
-            val barsStartY = y
             val eased = easeOut(anim)
+            val s = ClaudeSettings.getInstance()
 
             when {
                 data.isUnified -> {
                     val u5h = data.unified5hUtilization.toFloat().coerceIn(0f, 1f)
                     val u7d = data.unified7dUtilization.toFloat().coerceIn(0f, 1f)
-                    // countdown shown inside rings — no caption under bars
-                    y = drawSection(g2, base, barsLeft, barsRight, y, S.session5h, u5h, "", eased, fg, dim)
-                    y += 10
-                    y = drawSection(g2, base, barsLeft, barsRight, y, S.weekly7d,  u7d, "", eased, fg, dim)
+                    if (s.barsAsRings) {
+                        val r5h = WidgetRenderer.ring5hFill(data)
+                        val r7d = WidgetRenderer.ring7dFill(data)
+                        val cd5h = if (data.unified5hReset > 0) formatCountdown(data.unified5hReset) else ""
+                        val cd7d = if (data.unified7dReset > 0) formatCountdown(data.unified7dReset) else ""
+                        y = drawFourRingRow(g2, base, ins.left, y, eased, fg, dim,
+                            r5h, utilizationColor(u5h), S.ring5hShort,
+                            u5h, utilizationColor(u5h), S.session5h, cd5h,
+                            r7d, utilizationColor(u7d), S.ring7dShort,
+                            u7d, utilizationColor(u7d), S.weekly7d, cd7d)
+                    } else {
+                        val r5h = WidgetRenderer.ring5hFill(data)
+                        val r7d = WidgetRenderer.ring7dFill(data)
+                        val cd5h = if (data.unified5hReset > 0) formatCountdown(data.unified5hReset) else ""
+                        val cd7d = if (data.unified7dReset > 0) formatCountdown(data.unified7dReset) else ""
+                        val barsLeft  = ins.left + RING_SIDE_W
+                        val barsRight = width - ins.right - RING_SIDE_W
+                        val barsStartY = y
+                        y = drawSection(g2, base, barsLeft, barsRight, y, S.session5h, u5h, "", eased, fg, dim)
+                        y += 10
+                        y = drawSection(g2, base, barsLeft, barsRight, y, S.weekly7d, u7d, "", eased, fg, dim)
+                        val ringCy = (barsStartY + y) / 2
+                        drawSideRing(g2, ins.left, ringCy, (r5h * eased).coerceIn(0f, 1f), utilizationColor(u5h), S.bar5hLabel, base, cd5h)
+                        drawSideRing(g2, width - ins.right - POPUP_RING_SIDE_D, ringCy, (r7d * eased).coerceIn(0f, 1f), utilizationColor(u7d), S.bar7dLabel, base, cd7d)
+                    }
                 }
                 data.tokensRemaining >= 0 -> {
                     val fTok = if (data.tokensLimit  > 0) (data.tokensRemaining.toFloat()  / data.tokensLimit ).coerceIn(0f, 1f) else 0f
                     val fReq = if (data.requestsLimit > 0) (data.requestsRemaining.toFloat() / data.requestsLimit).coerceIn(0f, 1f) else 0f
-                    y = drawSection(g2, base, barsLeft, barsRight, y, S.tokens, fTok,
-                        "${data.formatCount(data.tokensRemaining)} / ${data.formatCount(data.tokensLimit)}",
-                        eased, fg, dim)
-                    y += 10
-                    y = drawSection(g2, base, barsLeft, barsRight, y, S.requests, fReq,
-                        "${data.formatCount(data.requestsRemaining)} / ${data.formatCount(data.requestsLimit)}",
-                        eased, fg, dim)
+                    if (s.barsAsRings) {
+                        y = drawRingRow(g2, base, ins.left, y, eased, fg, dim,
+                            fTok, utilizationColor(fTok), S.tokens, "",
+                            fReq, utilizationColor(fReq), S.requests, "")
+                    } else {
+                        val barsLeft  = ins.left + RING_SIDE_W
+                        val barsRight = width - ins.right - RING_SIDE_W
+                        val barsStartY = y
+                        y = drawSection(g2, base, barsLeft, barsRight, y, S.tokens, fTok,
+                            "${data.formatCount(data.tokensRemaining)} / ${data.formatCount(data.tokensLimit)}",
+                            eased, fg, dim)
+                        y += 10
+                        y = drawSection(g2, base, barsLeft, barsRight, y, S.requests, fReq,
+                            "${data.formatCount(data.requestsRemaining)} / ${data.formatCount(data.requestsLimit)}",
+                            eased, fg, dim)
+                        val ringCy = (barsStartY + y) / 2
+                        drawSideRing(g2, ins.left, ringCy, (fTok * eased).coerceIn(0f, 1f), utilizationColor(fTok), S.tokShort, base, "")
+                        drawSideRing(g2, width - ins.right - POPUP_RING_SIDE_D, ringCy, (fReq * eased).coerceIn(0f, 1f), utilizationColor(fReq), S.reqShort, base, "")
+                    }
                 }
                 else -> {
                     g2.font = base.deriveFont(Font.PLAIN, 11f)
@@ -207,41 +246,6 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     g2.drawString(S.waitingForData, ins.left, y + fm.ascent)
                     y += fm.height
                 }
-            }
-
-            // Large rings on sides (50% bigger, with countdown inside)
-            if (data.isUnified || data.tokensRemaining >= 0) {
-                val barsEndY = y
-                val ringCy   = (barsStartY + barsEndY) / 2
-
-                val leftFill:  Float
-                val rightFill: Float
-                val leftUtil:  Float
-                val rightUtil: Float
-
-                if (data.isUnified) {
-                    val now   = System.currentTimeMillis() / 1000
-                    leftUtil  = data.unified5hUtilization.toFloat().coerceIn(0f, 1f)
-                    rightUtil = data.unified7dUtilization.toFloat().coerceIn(0f, 1f)
-                    leftFill  = (if (data.unified5hReset > 0) (data.unified5hReset - now).toFloat() / (5 * 3600)
-                                 else 1f - leftUtil).coerceIn(0f, 1f)
-                    rightFill = (if (data.unified7dReset > 0) (data.unified7dReset - now).toFloat() / (7 * 24 * 3600)
-                                 else 1f - rightUtil).coerceIn(0f, 1f)
-                } else {
-                    leftUtil  = if (data.tokensLimit   > 0) 1f - data.tokensRemaining.toFloat()  / data.tokensLimit  else 0f
-                    rightUtil = if (data.requestsLimit > 0) 1f - data.requestsRemaining.toFloat() / data.requestsLimit else 0f
-                    leftFill  = (1f - leftUtil).coerceIn(0f, 1f)
-                    rightFill = (1f - rightUtil).coerceIn(0f, 1f)
-                }
-
-                val leftLabel     = if (data.isUnified) S.bar5hLabel else S.tokShort
-                val rightLabel    = if (data.isUnified) S.bar7dLabel else S.reqShort
-                val leftCountdown = if (data.isUnified && data.unified5hReset > 0) formatCountdown(data.unified5hReset) else ""
-                val rightCountdown= if (data.isUnified && data.unified7dReset > 0) formatCountdown(data.unified7dReset) else ""
-
-                drawLargeRing(g2, ins.left,                     ringCy, leftFill  * eased, utilizationColor(leftUtil),  leftLabel,  base, leftCountdown)
-                drawLargeRing(g2, width - ins.right - RING_D,   ringCy, rightFill * eased, utilizationColor(rightUtil), rightLabel, base, rightCountdown)
-
             }
 
             // Sparkline chart
@@ -259,11 +263,9 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.drawLine(chartX, y, chartX + chartW, y)
                 y += 6
 
-                // Background
                 g2.color = JBColor(Color(0xF2F2F2), Color(0x252525))
                 g2.fillRoundRect(chartX, y, chartW, chartH, 4, 4)
 
-                // Semi-transparent grid lines at 25 / 50 / 75 %
                 val gridStroke = BasicStroke(0.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL,
                     0f, floatArrayOf(3f, 3f), 0f)
                 g2.stroke = gridStroke
@@ -273,7 +275,6 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     g2.drawLine(chartX + marginL, gy, chartX + chartW - marginR, gy)
                 }
 
-                // Y-axis labels
                 g2.font = base.deriveFont(Font.PLAIN, 8f)
                 val fm8 = g2.fontMetrics
                 g2.color = dim
@@ -310,7 +311,6 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
                 y += chartH + 8
 
-                // Legend
                 g2.font = base.deriveFont(Font.PLAIN, 9f)
                 val fm9   = g2.fontMetrics
                 val dotSz = 8
@@ -335,43 +335,167 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.dispose()
         }
 
-        private fun drawSparkline(g2: Graphics2D, x: Int, y: Int, w: Int, h: Int, points: List<Float>, color: Color) {
-            if (points.size < 2) return
-            g2.stroke = BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            g2.color = color
-            val step = w.toFloat() / (points.size - 1)
-            val xPts = IntArray(points.size) { i -> x + (i * step).toInt() }
-            val yPts = IntArray(points.size) { i -> y + h - (points[i].coerceIn(0f, 1f) * (h - 2)).toInt() }
-            g2.drawPolyline(xPts, yPts, points.size)
+        private fun drawRingRow(
+            g2: Graphics2D, base: Font, insLeft: Int,
+            startY: Int, eased: Float, fg: Color, dim: Color,
+            fill1: Float, color1: Color, label1: String, countdown1: String,
+            fill2: Float, color2: Color, label2: String, countdown2: String
+        ): Int {
+            val d = POPUP_RING_D
+            val gap = 20
+            val leftPad = (CONTENT_W - d * 2 - gap) / 2
+            val x1 = insLeft + leftPad
+            val x2 = x1 + d + gap
+            val cx1 = x1 + d / 2
+            val cx2 = x2 + d / 2
+            val cy = startY + d / 2
+
+            WidgetRenderer.drawRing(g2, x1, cy, d, RING_STROKE, (fill1 * eased).coerceIn(0f, 1f), color1)
+            WidgetRenderer.drawRing(g2, x2, cy, d, RING_STROKE, (fill2 * eased).coerceIn(0f, 1f), color2)
+
+            // Percentage inside rings
+            g2.font = base.deriveFont(Font.BOLD, 13f)
+            val pctFm = g2.fontMetrics
+            val pct1 = "${(fill1 * 100).toInt()}%"
+            val pct2 = "${(fill2 * 100).toInt()}%"
+            val hasCountdown = (countdown1.isNotBlank() && countdown1 != S.soon) ||
+                               (countdown2.isNotBlank() && countdown2 != S.soon)
+            val pctY = if (hasCountdown) cy - pctFm.height / 2 + pctFm.ascent
+                       else             cy + pctFm.ascent / 2
+
+            g2.color = color1
+            g2.drawString(pct1, cx1 - pctFm.stringWidth(pct1) / 2, pctY)
+            g2.color = color2
+            g2.drawString(pct2, cx2 - pctFm.stringWidth(pct2) / 2, pctY)
+
+            // Countdown inside ring (small, below percentage)
+            if (hasCountdown) {
+                g2.font = base.deriveFont(Font.PLAIN, 8f)
+                val cdFm = g2.fontMetrics
+                g2.color = dim
+                fun drawCd(cx: Int, cd: String) {
+                    if (cd.isBlank() || cd == S.soon) return
+                    val parts = cd.split(" ")
+                    if (parts.size >= 2) {
+                        g2.drawString(parts[0], cx - cdFm.stringWidth(parts[0]) / 2, pctY + cdFm.height)
+                        g2.drawString(parts[1], cx - cdFm.stringWidth(parts[1]) / 2, pctY + cdFm.height * 2)
+                    } else {
+                        g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
+                    }
+                }
+                drawCd(cx1, countdown1)
+                drawCd(cx2, countdown2)
+            }
+
+            // Labels below rings
+            g2.font = base.deriveFont(Font.BOLD, 10f)
+            val lbFm = g2.fontMetrics
+            g2.color = fg
+            val labelY = startY + d + lbFm.ascent + 4
+            g2.drawString(label1, cx1 - lbFm.stringWidth(label1) / 2, labelY)
+            g2.drawString(label2, cx2 - lbFm.stringWidth(label2) / 2, labelY)
+
+            return labelY + lbFm.descent + 6
         }
 
-        private fun drawLargeRing(
+        private fun drawFourRingRow(
+            g2: Graphics2D, base: Font, insLeft: Int,
+            startY: Int, eased: Float, fg: Color, dim: Color,
+            fill1: Float, color1: Color, label1: String,
+            fill2: Float, color2: Color, label2: String, countdown2: String,
+            fill3: Float, color3: Color, label3: String,
+            fill4: Float, color4: Color, label4: String, countdown4: String
+        ): Int {
+            val d = POPUP_RING_4_D
+            val gap = 10
+            val totalW = 4 * d + 3 * gap
+            val leftPad = (CONTENT_W - totalW) / 2
+            val xs = intArrayOf(
+                insLeft + leftPad,
+                insLeft + leftPad + d + gap,
+                insLeft + leftPad + 2 * (d + gap),
+                insLeft + leftPad + 3 * (d + gap)
+            )
+            val cxs = IntArray(4) { i -> xs[i] + d / 2 }
+            val cy = startY + d / 2
+
+            val fills = floatArrayOf(fill1, fill2, fill3, fill4)
+            val colors = arrayOf(color1, color2, color3, color4)
+
+            fills.forEachIndexed { i, fill ->
+                WidgetRenderer.drawRing(g2, xs[i], cy, d, RING_4_STROKE, (fill * eased).coerceIn(0f, 1f), colors[i])
+            }
+
+            g2.font = base.deriveFont(Font.BOLD, 11f)
+            val pctFm = g2.fontMetrics
+            val hasCountdown = (countdown2.isNotBlank() && countdown2 != S.soon) ||
+                               (countdown4.isNotBlank() && countdown4 != S.soon)
+            val pctY = if (hasCountdown) cy - pctFm.height / 2 + pctFm.ascent
+                       else             cy + pctFm.ascent / 2
+
+            fills.forEachIndexed { i, fill ->
+                val pct = "${(fill * 100).toInt()}%"
+                g2.color = colors[i]
+                g2.drawString(pct, cxs[i] - pctFm.stringWidth(pct) / 2, pctY)
+            }
+
+            if (hasCountdown) {
+                g2.font = base.deriveFont(Font.PLAIN, 7f)
+                val cdFm = g2.fontMetrics
+                g2.color = dim
+                fun drawCd(cx: Int, cd: String) {
+                    if (cd.isBlank() || cd == S.soon) return
+                    val parts = cd.split(" ")
+                    if (parts.size >= 2) {
+                        g2.drawString(parts[0], cx - cdFm.stringWidth(parts[0]) / 2, pctY + cdFm.height)
+                        g2.drawString(parts[1], cx - cdFm.stringWidth(parts[1]) / 2, pctY + cdFm.height * 2)
+                    } else {
+                        g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
+                    }
+                }
+                drawCd(cxs[1], countdown2)
+                drawCd(cxs[3], countdown4)
+            }
+
+            val labels = arrayOf(label1, label2, label3, label4)
+            g2.font = base.deriveFont(Font.BOLD, 9f)
+            val lbFm = g2.fontMetrics
+            g2.color = fg
+            val labelY = startY + d + lbFm.ascent + 4
+            labels.forEachIndexed { i, label ->
+                g2.drawString(label, cxs[i] - lbFm.stringWidth(label) / 2, labelY)
+            }
+
+            return labelY + lbFm.descent + 6
+        }
+
+        private fun drawSideRing(
             g: Graphics2D, cx: Int, cy: Int,
             fill: Float, color: Color,
             label: String, font: Font, countdown: String = ""
         ) {
-            val inset = (RING_STROKE / 2f + 0.5f).toInt()
-            val od  = RING_D - inset * 2
-            val rx  = cx + inset
-            val ry  = cy - RING_D / 2 + inset
-            g.stroke = BasicStroke(RING_STROKE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            g.color  = Color(128, 128, 128, 55)
+            val d = POPUP_RING_SIDE_D
+            val inset = (POPUP_SIDE_RING_STROKE / 2f + 0.5f).toInt()
+            val od = d - inset * 2
+            val rx = cx + inset
+            val ry = cy - d / 2 + inset
+            g.stroke = BasicStroke(POPUP_SIDE_RING_STROKE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+            g.color = Color(128, 128, 128, 55)
             g.drawOval(rx, ry, od, od)
             if (fill > 0.005f) {
                 g.color = color
                 g.drawArc(rx, ry, od, od, 90, -(fill * 360).toInt())
             }
 
-            // Countdown text inside ring
-            val ringCx = cx + RING_D / 2
+            val ringCx = cx + d / 2
             if (countdown.isNotBlank() && countdown != S.soon) {
-                val parts  = countdown.split(" ")
-                val cf     = font.deriveFont(Font.BOLD, 8f)
-                val cfm    = g.getFontMetrics(cf)
-                g.font  = cf
+                val parts = countdown.split(" ")
+                val cf = font.deriveFont(Font.BOLD, 8f)
+                val cfm = g.getFontMetrics(cf)
+                g.font = cf
                 g.color = JBColor(Color(0x333333), Color(0xDDDDDD))
                 if (parts.size >= 2) {
-                    val lineH  = cfm.height
+                    val lineH = cfm.height
                     val startY = cy - lineH + cfm.ascent
                     g.drawString(parts[0], ringCx - cfm.stringWidth(parts[0]) / 2, startY)
                     g.drawString(parts[1], ringCx - cfm.stringWidth(parts[1]) / 2, startY + lineH)
@@ -380,12 +504,21 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 }
             }
 
-            // Label below ring
             val labelFont = font.deriveFont(Font.BOLD, 9f)
             val fm = g.getFontMetrics(labelFont)
-            g.font  = labelFont
+            g.font = labelFont
             g.color = JBColor(Color(0x555555), Color(0xAAAAAA))
-            g.drawString(label, cx + (RING_D - fm.stringWidth(label)) / 2, cy + RING_D / 2 + fm.ascent + 2)
+            g.drawString(label, cx + (d - fm.stringWidth(label)) / 2, cy + d / 2 + fm.ascent + 2)
+        }
+
+        private fun drawSparkline(g2: Graphics2D, x: Int, y: Int, w: Int, h: Int, points: List<Float>, color: Color) {
+            if (points.size < 2) return
+            g2.stroke = BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+            g2.color = color
+            val step = w.toFloat() / (points.size - 1)
+            val xPts = IntArray(points.size) { i -> x + (i * step).toInt() }
+            val yPts = IntArray(points.size) { i -> y + h - (points[i].coerceIn(0f, 1f) * (h - 2)).toInt() }
+            g2.drawPolyline(xPts, yPts, points.size)
         }
 
         private fun drawSection(
@@ -402,19 +535,18 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.color = fg
             g2.drawString(label, startX, y + boldFm.ascent)
 
-            val pct    = "${(fill * 100).toInt()}${S.percentUsed}"
-            g2.font    = base.deriveFont(Font.PLAIN, 10f)
-            val pctFm  = g2.fontMetrics
-            g2.color   = secondary
+            val pct   = "${(fill * 100).toInt()}${S.percentUsed}"
+            g2.font   = base.deriveFont(Font.PLAIN, 10f)
+            val pctFm = g2.fontMetrics
+            g2.color  = secondary
             g2.drawString(pct, endX - pctFm.stringWidth(pct), y + boldFm.ascent)
 
             y += boldFm.height + 3
 
-            val barH = 7
+            val barH   = 7
+            val filled = (fill * anim).coerceIn(0f, 1f)
             g2.color = JBColor(Color(0xE2E2E2), Color(0x383838))
             g2.fillRoundRect(startX, y, barW, barH, barH, barH)
-
-            val filled = (fill * anim).coerceIn(0f, 1f)
             if (filled > 0.01f) {
                 val fw = (barW * filled).toInt().coerceAtLeast(barH)
                 g2.color = utilizationColor(fill)
