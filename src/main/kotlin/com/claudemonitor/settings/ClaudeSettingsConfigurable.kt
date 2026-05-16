@@ -218,39 +218,31 @@ class ClaudeSettingsConfigurable : Configurable {
         p.border = BorderFactory.createTitledBorder(BorderFactory.createEtchedBorder(), S.appearanceSection)
         p.alignmentX = Component.LEFT_ALIGNMENT
 
-        // Preview
+        // ── Preview ──────────────────────────────────────────────────────────
         previewPanel = WidgetPreviewPanel().apply {
-            this.showRing5h        = this@ClaudeSettingsConfigurable.showRing5h
-            this.showRing7d        = this@ClaudeSettingsConfigurable.showRing7d
-            this.showBar5h         = this@ClaudeSettingsConfigurable.showBar5h
-            this.showBar7d         = this@ClaudeSettingsConfigurable.showBar7d
-            this.showDot           = this@ClaudeSettingsConfigurable.showDot
-            this.elementOrder      = this@ClaudeSettingsConfigurable.elementRows.toMutableList()
-            this.colorLow          = s.colorLow
-            this.colorMid          = s.colorMid
-            this.colorHigh         = s.colorHigh
-            this.thresholdLowMid   = s.thresholdLowMid
-            this.thresholdMidHigh  = s.thresholdMidHigh
+            this.showRing5h       = this@ClaudeSettingsConfigurable.showRing5h
+            this.showRing7d       = this@ClaudeSettingsConfigurable.showRing7d
+            this.showBar5h        = this@ClaudeSettingsConfigurable.showBar5h
+            this.showBar7d        = this@ClaudeSettingsConfigurable.showBar7d
+            this.showDot          = this@ClaudeSettingsConfigurable.showDot
+            this.elementOrder     = this@ClaudeSettingsConfigurable.elementRows.toMutableList()
+            this.colorLow         = s.colorLow
+            this.colorMid         = s.colorMid
+            this.colorHigh        = s.colorHigh
+            this.thresholdLowMid  = s.thresholdLowMid
+            this.thresholdMidHigh = s.thresholdMidHigh
             border = BorderFactory.createLineBorder(Color(128, 128, 128, 80), 1, true)
             alignmentX = Component.LEFT_ALIGNMENT
         }
-        val previewWrapper = JPanel(BorderLayout()).apply {
+        p.add(JPanel(BorderLayout()).apply {
             isOpaque = false
-            border = JBUI.Borders.empty(6, 6, 2, 6)
+            border = JBUI.Borders.empty(6, 6, 4, 6)
             add(previewPanel!!, BorderLayout.CENTER)
             alignmentX = Component.LEFT_ALIGNMENT
             maximumSize = Dimension(Int.MAX_VALUE, 50)
-        }
-        p.add(previewWrapper)
+        })
 
-        // Element list
-        val elemLabel = JLabel(S.elementsLabel).apply {
-            border = JBUI.Borders.empty(6, 8, 2, 0)
-            alignmentX = Component.LEFT_ALIGNMENT
-        }
-        p.add(elemLabel)
-
-        // Dot toggle — created once, reused across rebuilds
+        // ── Toggles created once, reused across list rebuilds ────────────────
         val dotToggle = ToggleSwitch(showDot).also { showDotToggle = it }
         dotToggle.addChangeListener { showDot = dotToggle.isSelected; updatePreview() }
 
@@ -260,7 +252,6 @@ class ClaudeSettingsConfigurable : Configurable {
         val barsAsRingsT = ToggleSwitch(barsAsRings).also { barsAsRingsToggle = it }
         barsAsRingsT.addChangeListener { barsAsRings = barsAsRingsT.isSelected; updatePreview() }
 
-        // Text toggle + format combo — created once
         val textToggle = ToggleSwitch(showStatusText).also { showTextToggle = it }
         textFormatCombo = JComboBox(StatusTextFormat.entries.toTypedArray()).apply {
             selectedItem = s.textFormat
@@ -273,6 +264,8 @@ class ClaudeSettingsConfigurable : Configurable {
         }
         textFormatCombo!!.addActionListener { updatePreview() }
 
+        // ── Elements sub-section ─────────────────────────────────────────────
+        p.add(subSectionSep(S.elementsLabel))
         elementListContainer = JPanel(GridBagLayout()).apply {
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
@@ -280,81 +273,64 @@ class ClaudeSettingsConfigurable : Configurable {
         rebuildElementList()
         p.add(elementListContainer!!)
 
-        // Color pickers — utilization states
-        colorLowPanel  = ColorPanel().apply { selectedColor = s.colorLow;  addActionListener { updatePreview() } }
-        colorMidPanel  = ColorPanel().apply { selectedColor = s.colorMid;  addActionListener { updatePreview() } }
-        colorHighPanel = ColorPanel().apply { selectedColor = s.colorHigh; addActionListener { updatePreview() } }
+        // ── Colors sub-section ───────────────────────────────────────────────
+        p.add(subSectionSep(S.colorsLabel))
 
-        val colorRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 4)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(JLabel(S.colorLowLabel));  add(colorLowPanel!!)
-            add(JLabel(S.colorMidLabel));  add(colorMidPanel!!)
-            add(JLabel(S.colorHighLabel)); add(colorHighPanel!!)
-        }
-        p.add(colorRow)
-
-        // Color pickers — indicator states
+        colorLowPanel   = ColorPanel().apply { selectedColor = s.colorLow;   addActionListener { updatePreview() } }
+        colorMidPanel   = ColorPanel().apply { selectedColor = s.colorMid;   addActionListener { updatePreview() } }
+        colorHighPanel  = ColorPanel().apply { selectedColor = s.colorHigh;  addActionListener { updatePreview() } }
         colorErrorPanel = ColorPanel().apply { selectedColor = s.colorError; addActionListener { updatePreview() } }
         colorIdlePanel  = ColorPanel().apply { selectedColor = s.colorIdle;  addActionListener { updatePreview() } }
 
-        val stateColorRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 4)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
+        thresholdLowMidSpinner = JSpinner(SpinnerNumberModel(s.thresholdLowMid.coerceIn(1, 99), 1, 99, 5)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { enforceThrOrder(); updatePreview() }
+        }
+        thresholdMidHighSpinner = JSpinner(SpinnerNumberModel(s.thresholdMidHigh.coerceIn(2, 100), 2, 100, 5)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { enforceThrOrder(); updatePreview() }
+        }
+
+        // Gradient flow row: Low [■] → 80% → Mid [■] → 95% → High [■]
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.colorLowShort));  add(colorLowPanel!!)
+            add(JLabel("→")); add(thresholdLowMidSpinner!!);  add(JLabel("% →"))
+            add(JLabel(S.colorMidShort));  add(colorMidPanel!!)
+            add(JLabel("→")); add(thresholdMidHighSpinner!!); add(JLabel("% →"))
+            add(JLabel(S.colorHighShort)); add(colorHighPanel!!)
+        })
+
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
             add(JLabel(S.colorErrorLabel)); add(colorErrorPanel!!)
+            add(Box.createHorizontalStrut(8))
             add(JLabel(S.colorIdleLabel));  add(colorIdlePanel!!)
-        }
-        p.add(stateColorRow)
+        })
 
-        // Color threshold spinners
-        thresholdLowMidSpinner  = JSpinner(SpinnerNumberModel(s.thresholdLowMid.coerceIn(1, 99), 1, 99, 5))
-        thresholdMidHighSpinner = JSpinner(SpinnerNumberModel(s.thresholdMidHigh.coerceIn(2, 100), 2, 100, 5))
-        thresholdLowMidSpinner!!.addChangeListener  { enforceThrOrder(); updatePreview() }
-        thresholdMidHighSpinner!!.addChangeListener { enforceThrOrder(); updatePreview() }
+        // ── Size sub-section ─────────────────────────────────────────────────
+        p.add(subSectionSep(S.sizeLabel))
 
-        val thrRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(JLabel(S.colorThresholdsLabel))
-            add(JLabel(S.thresholdLowMidLabel));  add(thresholdLowMidSpinner!!);  add(JLabel(S.thresholdUnit))
-            add(JLabel(S.thresholdMidHighLabel)); add(thresholdMidHighSpinner!!); add(JLabel(S.thresholdUnit))
+        ringStrokeSpinner = JSpinner(SpinnerNumberModel(s.ringStroke.coerceIn(1, 10), 1, 10, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { updatePreview() }
         }
-        p.add(thrRow)
+        indicatorStrokeSpinner = JSpinner(SpinnerNumberModel(s.indicatorStroke.coerceIn(1, 8), 1, 8, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { updatePreview() }
+        }
+        chartHeightSpinner = JSpinner(SpinnerNumberModel(s.chartHeight.coerceIn(20, 200), 20, 200, 4)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+        }
 
-        // Chart height
-        chartHeightSpinner = JSpinner(SpinnerNumberModel(s.chartHeight.coerceIn(20, 200), 20, 200, 4))
-        val chartHRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(JLabel(S.chartHeightLabel))
-            add(chartHeightSpinner!!)
-            add(JLabel(S.pixelsUnit))
-        }
-        p.add(chartHRow)
-
-        // Ring stroke
-        ringStrokeSpinner = JSpinner(SpinnerNumberModel(s.ringStroke.coerceIn(1, 10), 1, 10, 1))
-        ringStrokeSpinner!!.addChangeListener { updatePreview() }
-        val strokeRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(JLabel(S.ringStrokeLabel))
-            add(ringStrokeSpinner!!)
-            add(JLabel(S.pixelsUnit))
-        }
-        p.add(strokeRow)
-
-        // Indicator ring stroke
-        indicatorStrokeSpinner = JSpinner(SpinnerNumberModel(s.indicatorStroke.coerceIn(1, 8), 1, 8, 1))
-        indicatorStrokeSpinner!!.addChangeListener { updatePreview() }
-        val indicatorStrokeRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
-            isOpaque = false
-            alignmentX = Component.LEFT_ALIGNMENT
-            add(JLabel(S.indicatorStrokeLabel))
-            add(indicatorStrokeSpinner!!)
-            add(JLabel(S.pixelsUnit))
-        }
-        p.add(indicatorStrokeRow)
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.ringStrokeLabel));      add(ringStrokeSpinner!!);      add(JLabel(S.pixelsUnit))
+            add(Box.createHorizontalStrut(8))
+            add(JLabel(S.indicatorStrokeLabel)); add(indicatorStrokeSpinner!!); add(JLabel(S.pixelsUnit))
+            add(Box.createHorizontalStrut(8))
+            add(JLabel(S.chartHeightLabel));     add(chartHeightSpinner!!);     add(JLabel(S.pixelsUnit))
+        })
 
         return p
     }
@@ -400,19 +376,37 @@ class ClaudeSettingsConfigurable : Configurable {
                     addGridRow(c, gridRow++, toggle, JLabel(S.ring7dLabel), btnPanel)
                 }
                 "bars" -> {
+                    // Group header row — bold label, reorder buttons, no toggle
+                    val spacer = JPanel().apply { isOpaque = false; preferredSize = Dimension(36, 20) }
+                    addGridRow(c, gridRow++, spacer, JLabel(S.barsLabel).apply { font = font.deriveFont(Font.BOLD) }, btnPanel)
+                    // Sub-items indented
                     val t5h = ToggleSwitch(showBar5h)
                     val t7d = ToggleSwitch(showBar7d)
                     t5h.addChangeListener { showBar5h = t5h.isSelected; updatePreview() }
                     t7d.addChangeListener { showBar7d = t7d.isSelected; updatePreview() }
-                    addGridRow(c, gridRow++, t5h, JLabel("${S.barsLabel} ${S.bar5hLabel}"), btnPanel)
-                    addGridRow(c, gridRow++, t7d, JLabel("${S.barsLabel} ${S.bar7dLabel}"), null)
+                    addGridRow(c, gridRow++, t5h, JLabel(S.bar5hLabel), null, leftInset = 24)
+                    addGridRow(c, gridRow++, t7d, JLabel(S.bar7dLabel), null, leftInset = 24)
                     val brT = barsAsRingsToggle ?: return
-                    addGridRow(c, gridRow++, brT, JLabel(S.barsAsRingsLabel), null)
+                    addGridRow(c, gridRow++, brT, JLabel(S.barsAsRingsLabel), null, leftInset = 24)
                 }
             }
         }
 
-        // Fixed rows: dot and text — below the reorderable elements
+        // Overlays separator
+        c.add(JPanel(GridBagLayout()).apply {
+            isOpaque = false
+            add(JLabel(S.overlaysLabel).apply { font = font.deriveFont(Font.BOLD, 11f) }, GridBagConstraints().apply {
+                gridx = 0; gridy = 0; weightx = 0.0; anchor = GridBagConstraints.WEST; insets = Insets(0, 0, 0, 6)
+            })
+            add(JSeparator(), GridBagConstraints().apply {
+                gridx = 1; gridy = 0; weightx = 1.0; fill = GridBagConstraints.HORIZONTAL
+            })
+        }, GridBagConstraints().apply {
+            gridx = 0; gridy = gridRow++; gridwidth = 3; weightx = 1.0; fill = GridBagConstraints.HORIZONTAL
+            insets = Insets(6, 6, 2, 6)
+        })
+
+        // Fixed overlay rows: dot, popup dot, text
         val dotT = showDotToggle ?: return
         addGridRow(c, gridRow++, dotT, JLabel(S.showDotLabel), null)
 
@@ -432,10 +426,10 @@ class ClaudeSettingsConfigurable : Configurable {
         updatePreview()
     }
 
-    private fun addGridRow(c: JPanel, row: Int, toggle: ToggleSwitch, content: JComponent, buttons: JPanel?) {
-        c.add(toggle, GridBagConstraints().apply {
+    private fun addGridRow(c: JPanel, row: Int, col0: JComponent, content: JComponent, buttons: JPanel?, leftInset: Int = 6) {
+        c.add(col0, GridBagConstraints().apply {
             gridx = 0; gridy = row; weightx = 0.0; fill = GridBagConstraints.NONE
-            anchor = GridBagConstraints.WEST; insets = Insets(2, 6, 2, 4)
+            anchor = GridBagConstraints.WEST; insets = Insets(2, leftInset, 2, 4)
         })
         c.add(content, GridBagConstraints().apply {
             gridx = 1; gridy = row; weightx = 1.0; fill = GridBagConstraints.HORIZONTAL
@@ -446,6 +440,24 @@ class ClaudeSettingsConfigurable : Configurable {
             gridx = 2; gridy = row; weightx = 0.0; fill = GridBagConstraints.NONE
             anchor = GridBagConstraints.WEST; insets = Insets(2, 0, 2, 0)
         })
+    }
+
+    private fun subSectionSep(title: String): JComponent {
+        val label = JLabel(title)
+        label.font = label.font.deriveFont(Font.BOLD, 11f)
+        return JPanel(GridBagLayout()).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            maximumSize = Dimension(Int.MAX_VALUE, 26)
+            border = JBUI.Borders.empty(6, 6, 2, 6)
+            add(label, GridBagConstraints().apply {
+                gridx = 0; gridy = 0; weightx = 0.0
+                anchor = GridBagConstraints.WEST; insets = Insets(0, 0, 0, 6)
+            })
+            add(JSeparator(), GridBagConstraints().apply {
+                gridx = 1; gridy = 0; weightx = 1.0; fill = GridBagConstraints.HORIZONTAL
+            })
+        }
     }
 
     private fun updatePreview() {

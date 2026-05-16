@@ -253,6 +253,18 @@ object S {
         Language.UK -> "Колір високого:"
         Language.DE -> "Hoch-Farbe:"
     }
+    val colorLowShort:  String get() = when (l) { Language.EN -> "Low:";  Language.UK -> "Низьк.:"; Language.DE -> "Niedrig:" }
+    val colorMidShort:  String get() = when (l) { Language.EN -> "Mid:";  Language.UK -> "Серед.:"; Language.DE -> "Mittel:"  }
+    val colorHighShort: String get() = when (l) { Language.EN -> "High:"; Language.UK -> "Висок.:"; Language.DE -> "Hoch:"    }
+    val colorsLabel: String get() = when (l) {
+        Language.EN -> "Colors"; Language.UK -> "Кольори"; Language.DE -> "Farben"
+    }
+    val sizeLabel: String get() = when (l) {
+        Language.EN -> "Size"; Language.UK -> "Розміри"; Language.DE -> "Größen"
+    }
+    val overlaysLabel: String get() = when (l) {
+        Language.EN -> "Overlays"; Language.UK -> "Накладки"; Language.DE -> "Überlagerungen"
+    }
     val ring5hLabel: String get() = when (l) {
         Language.EN -> "Ring (5h)"; Language.UK -> "Кільце (5г)"; Language.DE -> "Ring (5h)"
     }
