@@ -7,7 +7,12 @@
       "PowerShell(Test-Path *)",
       "PowerShell(ls -la \"$env:USERPROFILE\\\\.claude\\\\telemetry\\\\\" 2>$null)",
       "Bash(Select-Object Name, PSIsContainer)",
-      "Bash(Select-Object Name)"
+      "Bash(Select-Object Name)",
+      "Bash(./gradlew buildPlugin)",
+      "Bash(./gradlew compileKotlin)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)"
     ]
   }
 }

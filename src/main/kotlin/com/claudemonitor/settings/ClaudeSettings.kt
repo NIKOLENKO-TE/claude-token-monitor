@@ -45,6 +45,10 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var showDot: Boolean = true,
         var showPopupDot: Boolean = true,
         var barsAsRings: Boolean = false,
+        var ringStroke: Int = 5,
+        var indicatorStroke: Int = 2,
+        var colorError: Int = 0xEF4444,
+        var colorIdle: Int = 0x646464,
     )
 
     private var myState = State()
@@ -144,6 +148,22 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var barsAsRings: Boolean
         get() = myState.barsAsRings
         set(value) { myState.barsAsRings = value }
+
+    var ringStroke: Int
+        get() = myState.ringStroke.coerceIn(1, 10)
+        set(value) { myState.ringStroke = value.coerceIn(1, 10) }
+
+    var indicatorStroke: Int
+        get() = myState.indicatorStroke.coerceIn(1, 8)
+        set(value) { myState.indicatorStroke = value.coerceIn(1, 8) }
+
+    var colorError: Color
+        get() = Color(myState.colorError)
+        set(value) { myState.colorError = value.rgb and 0xFFFFFF }
+
+    var colorIdle: Color
+        get() = Color(myState.colorIdle)
+        set(value) { myState.colorIdle = value.rgb and 0xFFFFFF }
 
     override fun getState(): State = myState
     override fun loadState(state: State) {

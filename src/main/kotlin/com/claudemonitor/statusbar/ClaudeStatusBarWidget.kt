@@ -29,13 +29,13 @@ import kotlin.math.sin
 // Shared drawing utilities used by status bar widget and settings preview
 object WidgetRenderer {
     const val D = 20
-    const val STROKE = 5f
     const val GAP = 6
     const val BAR_W = 70
     const val BAR_H = 8
     const val BAR_GAP = 3
     const val TEXT_W = 34
     const val DOT_D = 6
+    const val INDICATOR_D = 14
 
     fun drawRing(g: Graphics2D, cx: Int, cy: Int, d: Int, stroke: Float, fill: Float, color: Color) {
         val inset = (stroke / 2f + 0.5f).toInt()
@@ -91,6 +91,14 @@ object WidgetRenderer {
         (a.green + (b.green - a.green) * t).toInt().coerceIn(0, 255),
         (a.blue  + (b.blue  - a.blue)  * t).toInt().coerceIn(0, 255)
     )
+
+    fun drawStatusIndicator(g2: Graphics2D, cx: Int, cy: Int, color: Color, phase: Float, isFetching: Boolean, stroke: Float = 1.5f) {
+        val r = INDICATOR_D / 2
+        g2.stroke = BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g2.color = Color(color.red, color.green, color.blue, 80)
+        g2.drawOval(cx - r, cy - r, r * 2, r * 2)
+        drawDot(g2, cx, cy, color, phase, isFetching)
+    }
 
     fun drawDot(g2: Graphics2D, cx: Int, cy: Int, color: Color, phase: Float, isFetching: Boolean) {
         val baseR = DOT_D / 2
@@ -262,8 +270,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
     override fun getPreferredSize(): Dimension {
         val s = ClaudeSettings.getInstance()
         var w = insets.left + insets.right
-        val ring5hShown = s.showRing5h && "ring5h" in s.elementOrder
-        if (s.showDot && !ring5hShown) w += WidgetRenderer.DOT_D + 4
+        if (s.showDot) w += WidgetRenderer.INDICATOR_D + 4
         for (id in s.elementOrder) {
             when (id) {
                 "ring5h" -> if (s.showRing5h) w += WidgetRenderer.D + WidgetRenderer.GAP
@@ -293,25 +300,23 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         val data  = ClaudeApiService.getInstance().lastData
         val cy    = height / 2
         var x     = insets.left
-        val dim   = Color(100, 100, 100)
+        val colorError = s.colorError
+        val dim        = s.colorIdle
         dotClickRect = null
 
         val statusColor = when {
-            data.error != null -> Color(0xEF4444)
+            data.error != null -> colorError
             data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
             data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
                 WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
             else -> dim
         }
 
-        // ── Standalone dot when ring5h is not shown (fallback) ──
-        val ring5hShown = s.showRing5h && "ring5h" in s.elementOrder
-        var dotDrawn = false
-        if (s.showDot && !ring5hShown) {
-            dotClickRect = Rectangle(x, 0, WidgetRenderer.DOT_D + 4, height)
-            drawAnimatedDot(g2, x + WidgetRenderer.DOT_D / 2, cy, statusColor)
-            x += WidgetRenderer.DOT_D + 4
-            dotDrawn = true
+        // ── Status ring indicator ──
+        if (s.showDot) {
+            dotClickRect = Rectangle(x, 0, WidgetRenderer.INDICATOR_D + 4, height)
+            WidgetRenderer.drawStatusIndicator(g2, x + WidgetRenderer.INDICATOR_D / 2, cy, statusColor, animPhase, ClaudeApiService.getInstance().isFetching, s.indicatorStroke.toFloat())
+            x += WidgetRenderer.INDICATOR_D + 4
         }
 
         val onlyOneBar = s.showBar5h xor s.showBar7d
@@ -323,40 +328,40 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
             when (id) {
                 "ring5h" -> if (s.showRing5h) {
                     val color = when {
-                        data.error != null -> Color(0xEF4444)
+                        data.error != null -> colorError
                         data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
                         data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
                             WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
                         else -> dim
                     }
-                    WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring5hFill(data), color)
+                    WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.ring5hFill(data), color)
                     x += WidgetRenderer.D + WidgetRenderer.GAP
                 }
                 "bars" -> if (s.barsAsRings) {
                     if (s.showBar5h) {
                         val color = when {
-                            data.error != null -> Color(0xEF4444)
+                            data.error != null -> colorError
                             data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
                             data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
                                 WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
                             else -> dim
                         }
-                        WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.bar5hFill(data), color)
+                        WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.bar5hFill(data), color)
                         x += WidgetRenderer.D + WidgetRenderer.GAP
                     }
                     if (s.showBar7d) {
                         val color = when {
-                            data.error != null -> Color(0xEF4444)
+                            data.error != null -> colorError
                             data.isUnified -> WidgetRenderer.utilizationColor(data.unified7dUtilization.toFloat(), colorLow, colorMid, colorHigh)
                             else -> dim
                         }
-                        WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.bar7dFill(data), color)
+                        WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.bar7dFill(data), color)
                         x += WidgetRenderer.D + WidgetRenderer.GAP
                     }
                 } else if (s.showBar5h || s.showBar7d) {
                     if (s.showBar5h) {
                         val color = when {
-                            data.error != null -> Color(0xEF4444)
+                            data.error != null -> colorError
                             data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
                             data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
                                 WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
@@ -366,7 +371,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                     }
                     if (s.showBar7d) {
                         val color = when {
-                            data.error != null -> Color(0xEF4444)
+                            data.error != null -> colorError
                             data.isUnified -> WidgetRenderer.utilizationColor(data.unified7dUtilization.toFloat(), colorLow, colorMid, colorHigh)
                             else -> dim
                         }
@@ -376,11 +381,11 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 }
                 "ring7d" -> if (s.showRing7d) {
                     val color = when {
-                        data.error != null -> Color(0xEF4444)
+                        data.error != null -> colorError
                         data.isUnified -> WidgetRenderer.utilizationColor(data.unified7dUtilization.toFloat(), colorLow, colorMid, colorHigh)
                         else -> dim
                     }
-                    WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, WidgetRenderer.STROKE, WidgetRenderer.ring7dFill(data), color)
+                    WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.ring7dFill(data), color)
                     x += WidgetRenderer.D + WidgetRenderer.GAP
                 }
             }
@@ -389,7 +394,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         if (s.showStatusText) {
             val text = formatStatusText(data, s.textFormat)
             val color = when {
-                data.error != null -> Color(0xEF4444)
+                data.error != null -> colorError
                 data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
                 data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
                     WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
@@ -403,11 +408,6 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         }
 
         g2.dispose()
-    }
-
-    // ── Dot inside ring: pulses when fetching, clickable for refresh ─────────
-    private fun drawAnimatedDot(g2: Graphics2D, cx: Int, cy: Int, color: Color) {
-        WidgetRenderer.drawDot(g2, cx, cy, color, animPhase, ClaudeApiService.getInstance().isFetching)
     }
 
     private fun formatStatusText(data: TokenUsageData, fmt: StatusTextFormat): String {

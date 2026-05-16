@@ -287,9 +287,9 @@ object S {
         Language.DE -> "Token-Text anzeigen"
     }
     val showDotLabel: String get() = when (l) {
-        Language.EN -> "Show dot indicator (click to refresh)"
-        Language.UK -> "Показати індикатор-точку (клік — оновити)"
-        Language.DE -> "Punkt-Indikator anzeigen (klicken zum Aktualisieren)"
+        Language.EN -> "Show ring indicator (click to refresh)"
+        Language.UK -> "Показати кільце-індикатор (клік — оновити)"
+        Language.DE -> "Ring-Indikator anzeigen (klicken zum Aktualisieren)"
     }
     val showPopupDotLabel: String get() = when (l) {
         Language.EN -> "Show dot in popup ring"
@@ -394,6 +394,28 @@ object S {
         Language.EN -> "Claude API — Rate Limits"
         Language.UK -> "Claude API — Ліміти запитів"
         Language.DE -> "Claude API — Ratenlimits"
+    }
+
+    // Ring stroke setting
+    val ringStrokeLabel: String get() = when (l) {
+        Language.EN -> "Ring stroke:"
+        Language.UK -> "Товщина кільця:"
+        Language.DE -> "Ringbreite:"
+    }
+    val indicatorStrokeLabel: String get() = when (l) {
+        Language.EN -> "Indicator ring stroke:"
+        Language.UK -> "Товщина кільця-індикатора:"
+        Language.DE -> "Indikator-Ringbreite:"
+    }
+    val colorErrorLabel: String get() = when (l) {
+        Language.EN -> "Error color:"
+        Language.UK -> "Колір помилки:"
+        Language.DE -> "Fehler-Farbe:"
+    }
+    val colorIdleLabel: String get() = when (l) {
+        Language.EN -> "Idle color:"
+        Language.UK -> "Колір очікування:"
+        Language.DE -> "Warte-Farbe:"
     }
 
     // Chart height setting

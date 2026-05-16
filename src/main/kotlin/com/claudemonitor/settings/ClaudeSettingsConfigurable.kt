@@ -81,6 +81,10 @@ class ClaudeSettingsConfigurable : Configurable {
     private var thresholdMidHighSpinner: JSpinner? = null
     private var textFormatCombo: JComboBox<StatusTextFormat>? = null
     private var chartHeightSpinner: JSpinner? = null
+    private var ringStrokeSpinner: JSpinner? = null
+    private var indicatorStrokeSpinner: JSpinner? = null
+    private var colorErrorPanel: ColorPanel? = null
+    private var colorIdlePanel: ColorPanel? = null
     private var elementListContainer: JPanel? = null
     private var showTextToggle: ToggleSwitch? = null
     private var showDotToggle: ToggleSwitch? = null
@@ -276,7 +280,7 @@ class ClaudeSettingsConfigurable : Configurable {
         rebuildElementList()
         p.add(elementListContainer!!)
 
-        // Color pickers
+        // Color pickers — utilization states
         colorLowPanel  = ColorPanel().apply { selectedColor = s.colorLow;  addActionListener { updatePreview() } }
         colorMidPanel  = ColorPanel().apply { selectedColor = s.colorMid;  addActionListener { updatePreview() } }
         colorHighPanel = ColorPanel().apply { selectedColor = s.colorHigh; addActionListener { updatePreview() } }
@@ -289,6 +293,18 @@ class ClaudeSettingsConfigurable : Configurable {
             add(JLabel(S.colorHighLabel)); add(colorHighPanel!!)
         }
         p.add(colorRow)
+
+        // Color pickers — indicator states
+        colorErrorPanel = ColorPanel().apply { selectedColor = s.colorError; addActionListener { updatePreview() } }
+        colorIdlePanel  = ColorPanel().apply { selectedColor = s.colorIdle;  addActionListener { updatePreview() } }
+
+        val stateColorRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.colorErrorLabel)); add(colorErrorPanel!!)
+            add(JLabel(S.colorIdleLabel));  add(colorIdlePanel!!)
+        }
+        p.add(stateColorRow)
 
         // Color threshold spinners
         thresholdLowMidSpinner  = JSpinner(SpinnerNumberModel(s.thresholdLowMid.coerceIn(1, 99), 1, 99, 5))
@@ -315,6 +331,30 @@ class ClaudeSettingsConfigurable : Configurable {
             add(JLabel(S.pixelsUnit))
         }
         p.add(chartHRow)
+
+        // Ring stroke
+        ringStrokeSpinner = JSpinner(SpinnerNumberModel(s.ringStroke.coerceIn(1, 10), 1, 10, 1))
+        ringStrokeSpinner!!.addChangeListener { updatePreview() }
+        val strokeRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.ringStrokeLabel))
+            add(ringStrokeSpinner!!)
+            add(JLabel(S.pixelsUnit))
+        }
+        p.add(strokeRow)
+
+        // Indicator ring stroke
+        indicatorStrokeSpinner = JSpinner(SpinnerNumberModel(s.indicatorStroke.coerceIn(1, 8), 1, 8, 1))
+        indicatorStrokeSpinner!!.addChangeListener { updatePreview() }
+        val indicatorStrokeRow = JPanel(FlowLayout(FlowLayout.LEFT, 6, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.indicatorStrokeLabel))
+            add(indicatorStrokeSpinner!!)
+            add(JLabel(S.pixelsUnit))
+        }
+        p.add(indicatorStrokeRow)
 
         return p
     }
@@ -423,6 +463,10 @@ class ClaudeSettingsConfigurable : Configurable {
         p.colorHigh        = colorHighPanel?.selectedColor ?: Color(0xEF4444)
         p.thresholdLowMid  = (thresholdLowMidSpinner?.value  as? Int) ?: 80
         p.thresholdMidHigh = (thresholdMidHighSpinner?.value as? Int) ?: 95
+        p.ringStroke       = (ringStrokeSpinner?.value as? Int) ?: 5
+        p.indicatorStroke  = (indicatorStrokeSpinner?.value as? Int) ?: 2
+        p.colorError       = colorErrorPanel?.selectedColor ?: Color(0xEF4444)
+        p.colorIdle        = colorIdlePanel?.selectedColor  ?: Color(0x646464)
         p.refresh()
     }
 
@@ -490,6 +534,10 @@ class ClaudeSettingsConfigurable : Configurable {
             || colorMidPanel?.selectedColor  != s.colorMid
             || colorHighPanel?.selectedColor != s.colorHigh
             || (chartHeightSpinner?.value as? Int) != s.chartHeight
+            || (ringStrokeSpinner?.value as? Int) != s.ringStroke
+            || (indicatorStrokeSpinner?.value as? Int) != s.indicatorStroke
+            || colorErrorPanel?.selectedColor != s.colorError
+            || colorIdlePanel?.selectedColor  != s.colorIdle
     }
 
     override fun apply() {
@@ -516,6 +564,10 @@ class ClaudeSettingsConfigurable : Configurable {
         colorMidPanel?.selectedColor?.let  { s.colorMid  = it }
         colorHighPanel?.selectedColor?.let { s.colorHigh = it }
         (chartHeightSpinner?.value as? Int)?.let { s.chartHeight = it }
+        (ringStrokeSpinner?.value as? Int)?.let { s.ringStroke = it }
+        (indicatorStrokeSpinner?.value as? Int)?.let { s.indicatorStroke = it }
+        colorErrorPanel?.selectedColor?.let { s.colorError = it }
+        colorIdlePanel?.selectedColor?.let  { s.colorIdle  = it }
         ClaudeApiService.getInstance().startPolling()
     }
 
@@ -542,7 +594,11 @@ class ClaudeSettingsConfigurable : Configurable {
         colorLowPanel?.selectedColor  = s.colorLow
         colorMidPanel?.selectedColor  = s.colorMid
         colorHighPanel?.selectedColor = s.colorHigh
-        chartHeightSpinner?.value     = s.chartHeight
+        chartHeightSpinner?.value      = s.chartHeight
+        ringStrokeSpinner?.value       = s.ringStroke
+        indicatorStrokeSpinner?.value  = s.indicatorStroke
+        colorErrorPanel?.selectedColor = s.colorError
+        colorIdlePanel?.selectedColor  = s.colorIdle
         showTextToggle?.isSelected    = showStatusText
         showDotToggle?.isSelected      = showDot
         showPopupDotToggle?.isSelected = showPopupDot
@@ -558,7 +614,8 @@ class ClaudeSettingsConfigurable : Configurable {
         langCombo = null; notify5hSpinner = null; notify7dSpinner = null; statusLabel = null
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
         thresholdLowMidSpinner = null; thresholdMidHighSpinner = null; textFormatCombo = null
-        chartHeightSpinner = null; elementListContainer = null
+        chartHeightSpinner = null; ringStrokeSpinner = null; indicatorStrokeSpinner = null
+        colorErrorPanel = null; colorIdlePanel = null; elementListContainer = null
         showTextToggle = null; showDotToggle = null; showPopupDotToggle = null; barsAsRingsToggle = null
     }
 

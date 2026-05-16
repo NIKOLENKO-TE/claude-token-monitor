@@ -161,7 +161,12 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 val animColor = utilizationColor(data.unified5hUtilization.toFloat())
                 WidgetRenderer.drawDot(g2, ins.left + animD / 2, y + 6, animColor, dotPhase,
                     ClaudeApiService.getInstance().isFetching)
-                val statusX = ins.left + animD + 5
+                g2.font = base.deriveFont(Font.PLAIN, 10f)
+                val animFm = g2.fontMetrics
+                val animLabel = "${(data.unified5hUtilization * 100).toInt()}%"
+                g2.color = animColor
+                g2.drawString(animLabel, ins.left + animD + 3, y + animFm.ascent)
+                val statusX = ins.left + animD + 5 + animFm.stringWidth(animLabel) + 8
                 g2.color = dotColor
                 g2.fillOval(statusX, y + 2, 8, 8)
                 g2.font = base.deriveFont(Font.PLAIN, 10f)
