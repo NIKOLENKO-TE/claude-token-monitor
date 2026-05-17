@@ -46,6 +46,9 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             }
             if (dirty) repaint()
         }
+        private val dataListener: () -> Unit = {
+            javax.swing.SwingUtilities.invokeLater { repaint() }
+        }
 
         init {
             isOpaque = false
@@ -57,11 +60,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             anim = 0f
             dotPhase = 0f
             ticker.restart()
+            ClaudeApiService.getInstance().addListener(dataListener)
         }
 
         override fun removeNotify() {
             super.removeNotify()
             ticker.stop()
+            ClaudeApiService.getInstance().removeListener(dataListener)
         }
 
         override fun getPreferredSize(): Dimension {
