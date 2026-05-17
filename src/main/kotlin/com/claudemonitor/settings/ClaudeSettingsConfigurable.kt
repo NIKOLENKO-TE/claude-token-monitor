@@ -539,6 +539,7 @@ class ClaudeSettingsConfigurable : Configurable {
         p.barThickness         = (barThicknessSpinner?.value as? Int) ?: 20
         p.statusTextFontSize   = (statusTextFontSizeSpinner?.value as? Int) ?: 10
         p.badgeTransparent     = badgeTransparentCheck?.isSelected ?: false
+        p.showPercentSign      = showPercentSignCheck?.isSelected ?: true
         p.elementSpacing       = (elementSpacingSpinner?.value as? Int) ?: 6
         p.refresh()
     }

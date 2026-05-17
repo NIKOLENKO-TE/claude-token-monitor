@@ -29,6 +29,7 @@ class WidgetPreviewPanel : JPanel() {
     var barThickness = 20
     var statusTextFontSize = 11
     var badgeTransparent = false
+    var showPercentSign = true
     var elementSpacing = 6
 
     // Fixed demo fill values to show all three color zones
@@ -142,7 +143,7 @@ class WidgetPreviewPanel : JPanel() {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
             g2.font = font.deriveFont(Font.BOLD, statusTextFontSize.toFloat())
             val fm = g2.fontMetrics
-            val text = "42%"
+            val text = if (showPercentSign) "42%" else "42"
             val bw = fm.stringWidth(text) + WidgetRenderer.TEXT_PAD_H
             val bh = WidgetRenderer.D
             val by = cy - bh / 2

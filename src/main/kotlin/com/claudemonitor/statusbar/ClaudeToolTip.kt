@@ -123,7 +123,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 data.isUnified -> {
                     // 2 × drawSection (no caption) + gap between them
                     val boldH = fm(base.deriveFont(Font.BOLD, 11f)).height
-                    h += 2 * (boldH + 3 + 7 + 5) + 10
+                    h += 2 * (boldH + 3 + POPUP_SIDE_RING_STROKE.toInt() + 5) + 10
                 }
                 s.barsAsRings -> {
                     // drawRingRow: 2 × POPUP_RING_D rings + label below
@@ -134,7 +134,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     // 2 × drawSection (with caption) + gap between them
                     val boldH = fm(base.deriveFont(Font.BOLD, 11f)).height
                     val capH  = fm(base.deriveFont(Font.PLAIN, 10f)).height
-                    h += 2 * (boldH + 3 + 7 + 5 + capH) + 10
+                    h += 2 * (boldH + 3 + POPUP_SIDE_RING_STROKE.toInt() + 5 + capH) + 10
                 }
             }
 
@@ -256,8 +256,8 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                         val cd5h = if (data.unified5hReset > 0) formatCountdown(data.unified5hReset) else ""
                         val cd7d = if (data.unified7dReset > 0) formatCountdown(data.unified7dReset) else ""
                         y = drawFourRingRow(g2, base, ins.left, y, eased, fg, dim,
-                            r5h, utilizationColor(u5h), S.ring5hShort,
-                            u5h, utilizationColor(u5h), S.session5h, cd5h,
+                            r5h, utilizationColor(u5h), S.ring5hShort, cd5h,
+                            u5h, utilizationColor(u5h), S.session5h,
                             r7d, utilizationColor(u7d), S.ring7dShort,
                             u7d, utilizationColor(u7d), S.weekly7d, cd7d)
                     } else {
@@ -435,13 +435,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.color = dim
                 fun drawCd(cx: Int, cd: String) {
                     if (cd.isBlank() || cd == S.soon) return
-                    val parts = cd.split(" ")
-                    if (parts.size >= 2) {
-                        g2.drawString(parts[0], cx - cdFm.stringWidth(parts[0]) / 2, pctY + cdFm.height)
-                        g2.drawString(parts[1], cx - cdFm.stringWidth(parts[1]) / 2, pctY + cdFm.height * 2)
-                    } else {
-                        g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
-                    }
+                    g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
                 }
                 drawCd(cx1, countdown1)
                 drawCd(cx2, countdown2)
@@ -461,8 +455,8 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
         private fun drawFourRingRow(
             g2: Graphics2D, base: Font, insLeft: Int,
             startY: Int, eased: Float, fg: Color, dim: Color,
-            fill1: Float, color1: Color, label1: String,
-            fill2: Float, color2: Color, label2: String, countdown2: String,
+            fill1: Float, color1: Color, label1: String, countdown1: String,
+            fill2: Float, color2: Color, label2: String,
             fill3: Float, color3: Color, label3: String,
             fill4: Float, color4: Color, label4: String, countdown4: String
         ): Int {
@@ -488,7 +482,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
             g2.font = base.deriveFont(Font.BOLD, 11f)
             val pctFm = g2.fontMetrics
-            val hasCountdown = (countdown2.isNotBlank() && countdown2 != S.soon) ||
+            val hasCountdown = (countdown1.isNotBlank() && countdown1 != S.soon) ||
                                (countdown4.isNotBlank() && countdown4 != S.soon)
             val pctY = if (hasCountdown) cy - pctFm.height / 2 + pctFm.ascent
                        else             cy + pctFm.ascent / 2
@@ -505,15 +499,9 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.color = dim
                 fun drawCd(cx: Int, cd: String) {
                     if (cd.isBlank() || cd == S.soon) return
-                    val parts = cd.split(" ")
-                    if (parts.size >= 2) {
-                        g2.drawString(parts[0], cx - cdFm.stringWidth(parts[0]) / 2, pctY + cdFm.height)
-                        g2.drawString(parts[1], cx - cdFm.stringWidth(parts[1]) / 2, pctY + cdFm.height * 2)
-                    } else {
-                        g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
-                    }
+                    g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
                 }
-                drawCd(cxs[1], countdown2)
+                drawCd(cxs[0], countdown1)
                 drawCd(cxs[3], countdown4)
             }
 
@@ -549,19 +537,11 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
             val ringCx = cx + d / 2
             if (countdown.isNotBlank() && countdown != S.soon) {
-                val parts = countdown.split(" ")
                 val cf = font.deriveFont(Font.BOLD, 8f)
                 val cfm = g.getFontMetrics(cf)
                 g.font = cf
                 g.color = JBColor(Color(0x333333), Color(0xDDDDDD))
-                if (parts.size >= 2) {
-                    val lineH = cfm.height
-                    val startY = cy - lineH + cfm.ascent
-                    g.drawString(parts[0], ringCx - cfm.stringWidth(parts[0]) / 2, startY)
-                    g.drawString(parts[1], ringCx - cfm.stringWidth(parts[1]) / 2, startY + lineH)
-                } else {
-                    g.drawString(parts[0], ringCx - cfm.stringWidth(parts[0]) / 2, cy + cfm.ascent / 2)
-                }
+                g.drawString(countdown, ringCx - cfm.stringWidth(countdown) / 2, cy + cfm.ascent / 2)
             }
 
             val labelFont = font.deriveFont(Font.BOLD, 9f)
@@ -603,7 +583,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
             y += boldFm.height + 3
 
-            val barH   = 7
+            val barH   = POPUP_SIDE_RING_STROKE.toInt()
             val filled = (fill * anim).coerceIn(0f, 1f)
             g2.color = JBColor(Color(0xE2E2E2), Color(0x383838))
             g2.fillRoundRect(startX, y, barW, barH, barH, barH)
@@ -640,8 +620,8 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             val days    = hours / 24
             val remH    = hours % 24
             return when {
-                days  > 0  -> "${days}d ${remH}h"
-                hours > 0  -> "${hours}h ${minutes}m"
+                days  > 0  -> "${days}:${remH.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}"
+                hours > 0  -> "${hours}:${minutes.toString().padStart(2, '0')}"
                 else       -> "${minutes}m"
             }
         }

@@ -386,7 +386,7 @@ object S {
         Language.DE -> "Nicht initialisiert"
     }
     val noApiKey: String get() = when (l) {
-        Language.EN -> "No API key — click to set"
+        Language.EN -> "No API key — click to setup"
         Language.UK -> "Немає API-ключа — натисніть для налаштування"
         Language.DE -> "Kein API-Schlüssel — zum Einrichten klicken"
     }
@@ -409,9 +409,9 @@ object S {
         Language.DE -> "Claude.ai Pro — Nutzungslimits"
     }
     val popupTitleApiKey: String get() = when (l) {
-        Language.EN -> "Claude API — Rate Limits"
-        Language.UK -> "Claude API — Ліміти запитів"
-        Language.DE -> "Claude API — Ratenlimits"
+        Language.EN -> "Claude Authentication required"
+        Language.UK -> "Claude — необхідна автентифікація"
+        Language.DE -> "Claude — Authentifizierung erforderlich"
     }
 
     // Ring stroke setting
