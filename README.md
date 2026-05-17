@@ -50,7 +50,7 @@ _Left: English UI. Right: Ukrainian language support._
 ---
 
 ## 📝 License
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+See [LICENSE](LICENSE) for details.
 
 ---
 
