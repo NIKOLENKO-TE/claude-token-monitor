@@ -92,25 +92,33 @@ object WidgetRenderer {
         (a.blue  + (b.blue  - a.blue)  * t).toInt().coerceIn(0, 255)
     )
 
-    fun drawStatusIndicator(g2: Graphics2D, cx: Int, cy: Int, color: Color, phase: Float, isFetching: Boolean, stroke: Float = 1.5f) {
+    fun drawStatusIndicator(g2: Graphics2D, cx: Int, cy: Int, color: Color, phase: Float, isFetching: Boolean, stroke: Float = 1.5f, flashProgress: Float = 0f) {
         val r = INDICATOR_D / 2
         g2.stroke = BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
         g2.color = Color(color.red, color.green, color.blue, 80)
         g2.drawOval(cx - r, cy - r, r * 2, r * 2)
-        drawDot(g2, cx, cy, color, phase, isFetching)
+        drawDot(g2, cx, cy, color, phase, isFetching, flashProgress)
     }
 
-    fun drawDot(g2: Graphics2D, cx: Int, cy: Int, color: Color, phase: Float, isFetching: Boolean) {
+    fun drawDot(g2: Graphics2D, cx: Int, cy: Int, color: Color, phase: Float, isFetching: Boolean, flashProgress: Float = 0f) {
         val baseR = DOT_D / 2
-        if (isFetching) {
-            val s = kotlin.math.sin(phase.toDouble()).toFloat()
-            val r = (baseR * (1f + 0.35f * s)).toInt().coerceAtLeast(1)
-            val alpha = (185 + 70 * s).toInt().coerceIn(0, 255)
-            g2.color = Color(color.red, color.green, color.blue, alpha)
-            g2.fillOval(cx - r, cy - r, r * 2, r * 2)
-        } else {
-            g2.color = color
-            g2.fillOval(cx - baseR, cy - baseR, baseR * 2, baseR * 2)
+        when {
+            flashProgress > 0f -> {
+                val r = (baseR * (1f + 0.4f * flashProgress)).toInt().coerceAtLeast(1)
+                val alpha = (180 + 75 * flashProgress).toInt().coerceIn(0, 255)
+                g2.color = Color(color.red, color.green, color.blue, alpha)
+                g2.fillOval(cx - r, cy - r, r * 2, r * 2)
+            }
+            else -> {
+                val s = kotlin.math.sin(phase.toDouble()).toFloat()
+                val amp        = if (isFetching) 0.35f else 0.15f
+                val alphaBase  = if (isFetching) 185    else 210
+                val alphaRange = if (isFetching) 70     else 25
+                val r     = (baseR * (1f + amp * s)).toInt().coerceAtLeast(1)
+                val alpha = (alphaBase + (alphaRange * s).toInt()).coerceIn(0, 255)
+                g2.color = Color(color.red, color.green, color.blue, alpha)
+                g2.fillOval(cx - r, cy - r, r * 2, r * 2)
+            }
         }
     }
 
@@ -190,19 +198,12 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
     @Volatile private var updateFlashProgress = 0f
     private val animTimer = Timer(40) {
         if (isDisplayable) {
-            var dirty = false
-            if (ClaudeApiService.getInstance().isFetching) {
-                animPhase = (animPhase + 0.2f) % (2f * Math.PI.toFloat())
-                dirty = true
-            } else if (animPhase != 0f) {
-                animPhase = 0f
-                dirty = true
-            }
+            val fetching = ClaudeApiService.getInstance().isFetching
+            animPhase = (animPhase + if (fetching) 0.2f else 0.05f) % (2f * Math.PI.toFloat())
             if (updateFlashProgress > 0f) {
                 updateFlashProgress = (updateFlashProgress - 0.04f).coerceAtLeast(0f)
-                dirty = true
             }
-            if (dirty) repaint()
+            repaint()
         } else {
             (it.source as Timer).stop()
         }
@@ -350,7 +351,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 g2.stroke = BasicStroke(1.5f)
                 g2.drawOval(indicCx - flashR, cy - flashR, flashR * 2, flashR * 2)
             }
-            WidgetRenderer.drawStatusIndicator(g2, indicCx, cy, statusColor, animPhase, ClaudeApiService.getInstance().isFetching, s.indicatorStroke.toFloat())
+            WidgetRenderer.drawStatusIndicator(g2, indicCx, cy, statusColor, animPhase, ClaudeApiService.getInstance().isFetching, s.indicatorStroke.toFloat(), updateFlashProgress)
             x += WidgetRenderer.INDICATOR_D + 4
         }
 

@@ -60,13 +60,11 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 anim = (anim + 0.055f).coerceAtMost(1f)
                 dirty = true
             }
-            if (ClaudeApiService.getInstance().isFetching) {
-                dotPhase = (dotPhase + 0.08f) % (2f * Math.PI.toFloat())
-                dirty = true
-            }
+            val fetching = ClaudeApiService.getInstance().isFetching
+            dotPhase = (dotPhase + if (fetching) 0.08f else 0.02f) % (2f * Math.PI.toFloat())
+            dirty = true
             logoAngle = (logoAngle + ClaudeSettings.getInstance().logoRotSpeed) % (2f * Math.PI.toFloat())
             noiseFrame++
-            dirty = true
             if (dirty) repaint()
         }
         private val dataListener: () -> Unit = {
@@ -179,15 +177,19 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 }
             }
 
-            // Sparkline chart
+            // Sparkline chart + always-visible coffee button
             val allHist = ClaudeApiService.getInstance().history
             val hist = filterHistByInterval(allHist, s)
+            val emojiFm = fm(emojiFont)
+            val coffeeH = emojiFm.height + 6
             if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3 && s.showChart) {
                 val fm9h = fm(base.deriveFont(Font.PLAIN, 9f)).height
-                val emojiFm = fm(emojiFont)
-                // gap + separator + gap + chart + gap-after + single legend row (fits coffee button too)
-                val legendRowH = maxOf(fm9h, emojiFm.height + 4)
+                // gap + separator + gap + chart + gap-after + legend row (coffee button in legend row)
+                val legendRowH = maxOf(fm9h, coffeeH)
                 h += 6 + 6 + s.chartHeight + 8 + legendRowH
+            } else {
+                // No chart — coffee button standalone at bottom
+                h += 6 + coffeeH
             }
 
             return h
@@ -373,6 +375,15 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             // Sparkline chart
             val allHist = ClaudeApiService.getInstance().history
             val hist = filterHistByInterval(allHist, s)
+
+            // Coffee button metrics — hoisted so button is always visible regardless of chart state
+            val btnText = S.coffeeLink
+            val btnPadX = 8
+            val btnPadY = 3
+            val btnEFm  = g2.getFontMetrics(emojiFont)
+            val btnW    = btnEFm.stringWidth(btnText) + btnPadX * 2
+            val btnH    = btnEFm.height + btnPadY * 2
+
             if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3 && s.showChart) {
                 val chartH  = s.chartHeight
                 val chartX  = ins.left
@@ -476,12 +487,6 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 val fm9   = g2.fontMetrics
                 val dotSz = 8
 
-                val btnText = S.coffeeLink
-                val btnPadX = 8
-                val btnPadY = 3
-                val btnEFm  = g2.getFontMetrics(emojiFont)
-                val btnW    = btnEFm.stringWidth(btnText) + btnPadX * 2
-                val btnH    = btnEFm.height + btnPadY * 2
                 val legendRowH = maxOf(fm9.height, btnH)
                 val dotY  = y + (legendRowH - dotSz) / 2
                 var lx    = chartX
@@ -523,6 +528,18 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.color = JBColor(Color(0xD97706), Color(0xF59E0B))
                 g2.drawString(btnText, btnX + btnPadX, btnYTop + btnPadY + btnEFm.ascent)
                 coffeeBounds = Rectangle(btnX, btnYTop, btnW, btnH)
+            } else {
+                // No chart — coffee button standalone at bottom
+                y += 6
+                val chartX = ins.left
+                val chartW = width - ins.left - ins.right
+                val btnX   = chartX + chartW - btnW
+                g2.color = JBColor(Color(0xFEF3C7), Color(0x2D1F00))
+                g2.fillRoundRect(btnX, y, btnW, btnH, 6, 6)
+                g2.font  = emojiFont
+                g2.color = JBColor(Color(0xD97706), Color(0xF59E0B))
+                g2.drawString(btnText, btnX + btnPadX, y + btnPadY + btnEFm.ascent)
+                coffeeBounds = Rectangle(btnX, y, btnW, btnH)
             }
 
             g2.dispose()
