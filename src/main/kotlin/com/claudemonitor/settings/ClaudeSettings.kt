@@ -46,11 +46,15 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var showPopupDot: Boolean = true,
         var barsAsRings: Boolean = false,
         var ringStroke: Int = 5,
-        var indicatorStroke: Int = 2,
+        var indicatorStroke: Int = 5,
         var colorError: Int = 0xEF4444,
         var colorIdle: Int = 0x646464,
         var barLength: Int = 70,
-        var barThickness: Int = 8,
+        var barThickness: Int = 20,
+        var statusTextFontSize: Int = 11,
+        var showPercentSign: Boolean = true,
+        var badgeTransparent: Boolean = false,
+        var elementSpacing: Int = 6,
     )
 
     private var myState = State()
@@ -174,6 +178,22 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var barThickness: Int
         get() = myState.barThickness.coerceIn(2, 30)
         set(value) { myState.barThickness = value.coerceIn(2, 30) }
+
+    var statusTextFontSize: Int
+        get() = myState.statusTextFontSize.coerceIn(7, 20)
+        set(value) { myState.statusTextFontSize = value.coerceIn(7, 20) }
+
+    var showPercentSign: Boolean
+        get() = myState.showPercentSign
+        set(value) { myState.showPercentSign = value }
+
+    var badgeTransparent: Boolean
+        get() = myState.badgeTransparent
+        set(value) { myState.badgeTransparent = value }
+
+    var elementSpacing: Int
+        get() = myState.elementSpacing.coerceIn(0, 20)
+        set(value) { myState.elementSpacing = value.coerceIn(0, 20) }
 
     override fun getState(): State = myState
     override fun loadState(state: State) {

@@ -71,25 +71,80 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
         override fun getPreferredSize(): Dimension {
             val ins = insets
-            val accountLabel = ClaudeSettings.getInstance().accountLabel
+            return Dimension(CONTENT_W + ins.left + ins.right, computeContentHeight() + ins.top + ins.bottom)
+        }
+
+        private fun computeContentHeight(): Int {
+            val base = UIUtil.getLabelFont()
+            val s = ClaudeSettings.getInstance()
+            val accountLabel = s.accountLabel
             val hasData = data.isUnified || data.tokensRemaining >= 0
-            val h = if (data.error != null) {
-                if (accountLabel.isNotBlank()) 90 else 74
-            } else if (!hasData) 38 else {
-                val s = ClaudeSettings.getInstance()
-                var v = when {
-                    s.barsAsRings && data.isUnified -> 130
-                    s.barsAsRings -> 148
-                    !s.barsAsRings && data.isUnified -> 130
-                    else -> 148
-                }
-                if (accountLabel.isNotBlank()) v += 18
-                if (data.isUnified && data.unifiedStatus.isNotBlank()) v += 20
-                if (ClaudeApiService.getInstance().history.size >= 3)
-                    v += s.chartHeight + 34
-                v
+
+            fun fm(f: Font) = getFontMetrics(f)
+
+            var h = 0
+
+            // Title
+            val titleIsComposite = data.isUnified &&
+                (data.connectionType.isNotBlank() || data.modelId.isNotBlank())
+            h += fm(base.deriveFont(Font.BOLD, if (titleIsComposite) 10f else 12f)).height + 3
+
+            // Account label or small gap
+            h += if (accountLabel.isNotBlank()) fm(base.deriveFont(Font.PLAIN, 10f)).height + 4 else 2
+
+            // Separator
+            h += 10
+
+            // Error state
+            if (data.error != null) {
+                h += fm(base.deriveFont(Font.BOLD, 11f)).height + 8
+                if (data.connectionType == "Claude.ai Pro")
+                    h += fm(base.deriveFont(Font.PLAIN, 10f)).height
+                return h
             }
-            return Dimension(CONTENT_W + ins.left + ins.right, h + ins.top + ins.bottom)
+
+            // No data yet
+            if (!hasData) {
+                h += fm(base.deriveFont(Font.PLAIN, 11f)).height
+                return h
+            }
+
+            // Status badge (OAuth unified only)
+            if (data.isUnified && data.unifiedStatus.isNotBlank())
+                h += fm(base.deriveFont(Font.PLAIN, 10f)).height + 6
+
+            // Main content: mirrors the when-block in paintComponent
+            when {
+                data.isUnified && s.barsAsRings -> {
+                    // drawFourRingRow: 4 × POPUP_RING_4_D rings + label below
+                    val lbFm = fm(base.deriveFont(Font.BOLD, 9f))
+                    h += POPUP_RING_4_D + lbFm.ascent + 4 + lbFm.descent + 6
+                }
+                data.isUnified -> {
+                    // 2 × drawSection (no caption) + gap between them
+                    val boldH = fm(base.deriveFont(Font.BOLD, 11f)).height
+                    h += 2 * (boldH + 3 + 7 + 5) + 10
+                }
+                s.barsAsRings -> {
+                    // drawRingRow: 2 × POPUP_RING_D rings + label below
+                    val lbFm = fm(base.deriveFont(Font.BOLD, 10f))
+                    h += POPUP_RING_D + lbFm.ascent + 4 + lbFm.descent + 6
+                }
+                else -> {
+                    // 2 × drawSection (with caption) + gap between them
+                    val boldH = fm(base.deriveFont(Font.BOLD, 11f)).height
+                    val capH  = fm(base.deriveFont(Font.PLAIN, 10f)).height
+                    h += 2 * (boldH + 3 + 7 + 5 + capH) + 10
+                }
+            }
+
+            // Sparkline chart
+            if (ClaudeApiService.getInstance().history.size >= 3) {
+                // gap + separator + gap + chart + gap-after + legend row
+                h += 6 + 6 + s.chartHeight + 8 + fm(base.deriveFont(Font.PLAIN, 9f)).height
+            }
+
+            return h
         }
 
         override fun paintComponent(g: Graphics) {

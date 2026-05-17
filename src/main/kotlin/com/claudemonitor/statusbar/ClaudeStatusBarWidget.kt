@@ -33,8 +33,8 @@ object WidgetRenderer {
     const val BAR_W = 70
     const val BAR_H = 8
     const val BAR_GAP = 3
-    const val TEXT_W = 34
-    const val DOT_D = 6
+    const val TEXT_PAD_H = 8
+    const val DOT_D = 8
     const val INDICATOR_D = 14
 
     fun drawRing(g: Graphics2D, cx: Int, cy: Int, d: Int, stroke: Float, fill: Float, color: Color) {
@@ -269,22 +269,28 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     override fun getPreferredSize(): Dimension {
         val s = ClaudeSettings.getInstance()
+        val gap = s.elementSpacing
         var w = insets.left + insets.right
         if (s.showDot) w += WidgetRenderer.INDICATOR_D + 4
         var trailingGap = 0
         for (id in s.elementOrder) {
             when (id) {
-                "ring5h" -> if (s.showRing5h) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
-                "ring7d" -> if (s.showRing7d) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
+                "ring5h" -> if (s.showRing5h) { w += WidgetRenderer.D + gap; trailingGap = gap }
+                "ring7d" -> if (s.showRing7d) { w += WidgetRenderer.D + gap; trailingGap = gap }
                 "bars"   -> if (s.barsAsRings) {
-                    if (s.showBar5h) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
-                    if (s.showBar7d) { w += WidgetRenderer.D + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
+                    if (s.showBar5h) { w += WidgetRenderer.D + gap; trailingGap = gap }
+                    if (s.showBar7d) { w += WidgetRenderer.D + gap; trailingGap = gap }
                 } else {
-                    if (s.showBar5h || s.showBar7d) { w += s.barLength + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
+                    if (s.showBar5h || s.showBar7d) { w += s.barLength + gap; trailingGap = gap }
                 }
             }
         }
-        if (s.showStatusText) { w += WidgetRenderer.TEXT_W + WidgetRenderer.GAP; trailingGap = WidgetRenderer.GAP }
+        if (s.showStatusText) {
+            val badgeFM = getFontMetrics(font.deriveFont(Font.BOLD, s.statusTextFontSize.toFloat()))
+            val bw = badgeFM.stringWidth("99%") + WidgetRenderer.TEXT_PAD_H
+            w += bw + gap
+            trailingGap = gap
+        }
         w -= trailingGap
         return Dimension(w, super.getPreferredSize().height)
     }
@@ -293,12 +299,14 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         super.paintComponent(g)
         val s = ClaudeSettings.getInstance()
         val g2 = g.create() as Graphics2D
+        g2.clipRect(0, 1, width, height - 2)
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
 
         val colorLow  = s.colorLow
         val colorMid  = s.colorMid
         val colorHigh = s.colorHigh
+        val gap   = s.elementSpacing
         val data  = ClaudeApiService.getInstance().lastData
         val cy    = height / 2
         var x     = insets.left
@@ -337,7 +345,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                         else -> dim
                     }
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.ring5hFill(data), color)
-                    x += WidgetRenderer.D + WidgetRenderer.GAP
+                    x += WidgetRenderer.D + gap
                 }
                 "bars" -> if (s.barsAsRings) {
                     if (s.showBar5h) {
@@ -349,7 +357,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                             else -> dim
                         }
                         WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.bar5hFill(data), color)
-                        x += WidgetRenderer.D + WidgetRenderer.GAP
+                        x += WidgetRenderer.D + gap
                     }
                     if (s.showBar7d) {
                         val color = when {
@@ -358,7 +366,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                             else -> dim
                         }
                         WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.bar7dFill(data), color)
-                        x += WidgetRenderer.D + WidgetRenderer.GAP
+                        x += WidgetRenderer.D + gap
                     }
                 } else if (s.showBar5h || s.showBar7d) {
                     if (s.showBar5h) {
@@ -379,7 +387,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                         }
                         WidgetRenderer.drawBar(g2, x, if (onlyOneBar) bar1y else bar2y, s.barLength, barH, WidgetRenderer.bar7dFill(data), color)
                     }
-                    x += s.barLength + WidgetRenderer.GAP
+                    x += s.barLength + gap
                 }
                 "ring7d" -> if (s.showRing7d) {
                     val color = when {
@@ -388,25 +396,38 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                         else -> dim
                     }
                     WidgetRenderer.drawRing(g2, x, cy, WidgetRenderer.D, s.ringStroke.toFloat(), WidgetRenderer.ring7dFill(data), color)
-                    x += WidgetRenderer.D + WidgetRenderer.GAP
+                    x += WidgetRenderer.D + gap
                 }
             }
         }
 
         if (s.showStatusText) {
             val text = formatStatusText(data, s.textFormat)
-            val color = when {
-                data.error != null -> colorError
-                data.isUnified -> WidgetRenderer.utilizationColor(data.unified5hUtilization.toFloat(), colorLow, colorMid, colorHigh)
-                data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
-                    WidgetRenderer.utilizationColor(1f - data.tokensRemaining.toFloat() / data.tokensLimit, colorLow, colorMid, colorHigh)
-                else -> dim
-            }
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
-            g2.font = font.deriveFont(Font.BOLD, 10f)
-            g2.color = color
+            g2.font = font.deriveFont(Font.BOLD, s.statusTextFontSize.toFloat())
             val fm = g2.fontMetrics
-            g2.drawString(text, x, cy + fm.ascent / 2 - 1)
+            val bw = fm.stringWidth(text) + WidgetRenderer.TEXT_PAD_H
+            val bh = WidgetRenderer.D
+            val by = cy - bh / 2
+            val tx = x + (bw - fm.stringWidth(text)) / 2
+            val ty = by + (bh - fm.height) / 2 + fm.ascent
+            if (s.badgeTransparent) {
+                g2.paint = statusColor
+            } else {
+                val badgeBot = Color(statusColor.red, statusColor.green, statusColor.blue, 220)
+                val badgeTop = Color(
+                    (statusColor.red   + (255 - statusColor.red)   * 0.4f).toInt().coerceIn(0, 255),
+                    (statusColor.green + (255 - statusColor.green) * 0.4f).toInt().coerceIn(0, 255),
+                    (statusColor.blue  + (255 - statusColor.blue)  * 0.4f).toInt().coerceIn(0, 255),
+                    220
+                )
+                g2.paint = GradientPaint(x.toFloat(), by.toFloat(), badgeTop, x.toFloat(), (by + bh).toFloat(), badgeBot)
+                g2.fillRoundRect(x, by, bw, bh, bh, bh)
+                g2.paint = Color(0, 0, 0, 90)
+                g2.drawString(text, tx + 1, ty + 1)
+                g2.paint = Color.WHITE
+            }
+            g2.drawString(text, tx, ty)
         }
 
         g2.dispose()
@@ -414,11 +435,13 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     private fun formatStatusText(data: TokenUsageData, fmt: StatusTextFormat): String {
         if (data.error != null) return "!"
+        val s = ClaudeSettings.getInstance()
+        val pct = if (s.showPercentSign) "%" else ""
         return when (fmt) {
             StatusTextFormat.PERCENT -> when {
-                data.isUnified -> "${(data.unified5hUtilization * 100).toInt()}%"
+                data.isUnified -> "${(data.unified5hUtilization * 100).toInt()}$pct"
                 data.tokensRemaining >= 0 && data.tokensLimit > 0 ->
-                    "${((1f - data.tokensRemaining.toFloat() / data.tokensLimit) * 100).toInt()}%"
+                    "${((1f - data.tokensRemaining.toFloat() / data.tokensLimit) * 100).toInt()}$pct"
                 else -> "…"
             }
             StatusTextFormat.TOKENS -> when {

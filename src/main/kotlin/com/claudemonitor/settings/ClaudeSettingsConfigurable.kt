@@ -85,6 +85,10 @@ class ClaudeSettingsConfigurable : Configurable {
     private var indicatorStrokeSpinner: JSpinner? = null
     private var barLengthSpinner: JSpinner? = null
     private var barThicknessSpinner: JSpinner? = null
+    private var elementSpacingSpinner: JSpinner? = null
+    private var statusTextFontSizeSpinner: JSpinner? = null
+    private var showPercentSignCheck: JCheckBox? = null
+    private var badgeTransparentCheck: JCheckBox? = null
     private var colorErrorPanel: ColorPanel? = null
     private var colorIdlePanel: ColorPanel? = null
     private var elementListContainer: JPanel? = null
@@ -101,6 +105,7 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showDot    = true
     private var showPopupDot = true
     private var barsAsRings = false
+    private var badgeTransparent = false
     private var elementRows = mutableListOf("ring5h", "bars", "ring7d")
 
     companion object {
@@ -213,6 +218,7 @@ class ClaudeSettingsConfigurable : Configurable {
         showDot       = s.showDot
         showPopupDot  = s.showPopupDot
         barsAsRings   = s.barsAsRings
+        badgeTransparent = s.badgeTransparent
         elementRows   = s.elementOrder.toMutableList()
 
         val p = JPanel()
@@ -259,9 +265,26 @@ class ClaudeSettingsConfigurable : Configurable {
             selectedItem = s.textFormat
             isEnabled    = showStatusText
         }
+        statusTextFontSizeSpinner = JSpinner(SpinnerNumberModel(s.statusTextFontSize.coerceIn(7, 20), 7, 20, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { updatePreview() }
+        }
+        showPercentSignCheck = JCheckBox(S.showPercentSignLabel, s.showPercentSign).apply {
+            isOpaque = false
+            isEnabled = showStatusText
+            addActionListener { updatePreview() }
+        }
+        badgeTransparentCheck = JCheckBox(S.badgeTransparentLabel, s.badgeTransparent).apply {
+            isOpaque = false
+            isEnabled = showStatusText
+            addActionListener { badgeTransparent = isSelected; updatePreview() }
+        }
         textToggle.addChangeListener {
             showStatusText = textToggle.isSelected
             textFormatCombo?.isEnabled = showStatusText
+            statusTextFontSizeSpinner?.isEnabled = showStatusText
+            showPercentSignCheck?.isEnabled = showStatusText
+            badgeTransparentCheck?.isEnabled = showStatusText
             updatePreview()
         }
         textFormatCombo!!.addActionListener { updatePreview() }
@@ -332,6 +355,10 @@ class ClaudeSettingsConfigurable : Configurable {
             (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
             it.addChangeListener { updatePreview() }
         }
+        elementSpacingSpinner = JSpinner(SpinnerNumberModel(s.elementSpacing.coerceIn(0, 20), 0, 20, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
+            it.addChangeListener { updatePreview() }
+        }
 
         p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
             isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
@@ -346,6 +373,8 @@ class ClaudeSettingsConfigurable : Configurable {
             add(JLabel(S.barLengthLabel));    add(barLengthSpinner!!);    add(JLabel(S.pixelsUnit))
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.barThicknessLabel)); add(barThicknessSpinner!!); add(JLabel(S.pixelsUnit))
+            add(Box.createHorizontalStrut(8))
+            add(JLabel(S.elementSpacingLabel)); add(elementSpacingSpinner!!); add(JLabel(S.pixelsUnit))
         })
 
         return p
@@ -434,6 +463,17 @@ class ClaudeSettingsConfigurable : Configurable {
             isOpaque = false
             add(JLabel(S.showTextLabel))
             textFormatCombo?.let { add(it) }
+            add(Box.createHorizontalStrut(8))
+            add(JLabel(S.statusTextFontSizeLabel))
+            statusTextFontSizeSpinner?.also {
+                it.isEnabled = showStatusText
+                add(it)
+            }
+            add(JLabel(S.pixelsUnit))
+            add(Box.createHorizontalStrut(8))
+            showPercentSignCheck?.let { add(it) }
+            add(Box.createHorizontalStrut(8))
+            badgeTransparentCheck?.let { add(it) }
         }
         addGridRow(c, gridRow, textT, textContent, null)
 
@@ -495,8 +535,11 @@ class ClaudeSettingsConfigurable : Configurable {
         p.indicatorStroke  = (indicatorStrokeSpinner?.value as? Int) ?: 2
         p.colorError       = colorErrorPanel?.selectedColor ?: Color(0xEF4444)
         p.colorIdle        = colorIdlePanel?.selectedColor  ?: Color(0x646464)
-        p.barLength        = (barLengthSpinner?.value as? Int) ?: 70
-        p.barThickness     = (barThicknessSpinner?.value as? Int) ?: 8
+        p.barLength            = (barLengthSpinner?.value as? Int) ?: 70
+        p.barThickness         = (barThicknessSpinner?.value as? Int) ?: 20
+        p.statusTextFontSize   = (statusTextFontSizeSpinner?.value as? Int) ?: 10
+        p.badgeTransparent     = badgeTransparentCheck?.isSelected ?: false
+        p.elementSpacing       = (elementSpacingSpinner?.value as? Int) ?: 6
         p.refresh()
     }
 
@@ -570,6 +613,10 @@ class ClaudeSettingsConfigurable : Configurable {
             || colorIdlePanel?.selectedColor  != s.colorIdle
             || (barLengthSpinner?.value as? Int) != s.barLength
             || (barThicknessSpinner?.value as? Int) != s.barThickness
+            || (statusTextFontSizeSpinner?.value as? Int) != s.statusTextFontSize
+            || showPercentSignCheck?.isSelected != s.showPercentSign
+            || badgeTransparentCheck?.isSelected != s.badgeTransparent
+            || (elementSpacingSpinner?.value as? Int) != s.elementSpacing
     }
 
     override fun apply() {
@@ -602,6 +649,10 @@ class ClaudeSettingsConfigurable : Configurable {
         colorIdlePanel?.selectedColor?.let  { s.colorIdle  = it }
         (barLengthSpinner?.value as? Int)?.let { s.barLength = it }
         (barThicknessSpinner?.value as? Int)?.let { s.barThickness = it }
+        (statusTextFontSizeSpinner?.value as? Int)?.let { s.statusTextFontSize = it }
+        showPercentSignCheck?.let { s.showPercentSign = it.isSelected }
+        badgeTransparentCheck?.let { s.badgeTransparent = it.isSelected }
+        (elementSpacingSpinner?.value as? Int)?.let { s.elementSpacing = it }
         ClaudeApiService.getInstance().startPolling()
     }
 
@@ -633,14 +684,22 @@ class ClaudeSettingsConfigurable : Configurable {
         indicatorStrokeSpinner?.value  = s.indicatorStroke
         colorErrorPanel?.selectedColor = s.colorError
         colorIdlePanel?.selectedColor  = s.colorIdle
-        barLengthSpinner?.value        = s.barLength
-        barThicknessSpinner?.value     = s.barThickness
+        barLengthSpinner?.value            = s.barLength
+        barThicknessSpinner?.value         = s.barThickness
+        statusTextFontSizeSpinner?.value   = s.statusTextFontSize
+        showPercentSignCheck?.isSelected   = s.showPercentSign
+        badgeTransparent                   = s.badgeTransparent
+        badgeTransparentCheck?.isSelected  = badgeTransparent
+        elementSpacingSpinner?.value       = s.elementSpacing
+        badgeTransparentCheck?.isEnabled   = showStatusText
         showTextToggle?.isSelected    = showStatusText
         showDotToggle?.isSelected      = showDot
         showPopupDotToggle?.isSelected = showPopupDot
         barsAsRingsToggle?.isSelected  = barsAsRings
         rebuildElementList()
-        textFormatCombo?.isEnabled    = showStatusText
+        textFormatCombo?.isEnabled          = showStatusText
+        statusTextFontSizeSpinner?.isEnabled = showStatusText
+        showPercentSignCheck?.isEnabled      = showStatusText
     }
 
     override fun disposeUIResources() {
@@ -653,7 +712,7 @@ class ClaudeSettingsConfigurable : Configurable {
         chartHeightSpinner = null; ringStrokeSpinner = null; indicatorStrokeSpinner = null
         colorErrorPanel = null; colorIdlePanel = null; elementListContainer = null
         showTextToggle = null; showDotToggle = null; showPopupDotToggle = null; barsAsRingsToggle = null
-        barLengthSpinner = null; barThicknessSpinner = null
+        barLengthSpinner = null; barThicknessSpinner = null; statusTextFontSizeSpinner = null; showPercentSignCheck = null; badgeTransparentCheck = null; elementSpacingSpinner = null
     }
 
     // ─────────────── Actions ───────────────

@@ -15,50 +15,90 @@ There are no unit tests and no lint commands. The build target is IntelliJ IDEA 
 
 ## Architecture
 
-This is a zero-dependency IntelliJ Platform plugin (Kotlin, JVM 17) that displays Claude API rate-limit usage in the IDE status bar.
+Zero-dependency IntelliJ Platform plugin (Kotlin, JVM 17) that displays Claude API rate-limit usage in the IDE status bar.
 
-**Two auth modes drive all conditional logic:**
-- **API key** (`sk-ant-api03-*`): polls `/v1/models` (cached 1h) to pick cheapest Haiku model, then `POST /v1/messages` and reads response headers (`anthropic-ratelimit-tokens-remaining`, etc.)
-- **OAuth** (`sk-ant-oat01-*`): sends a Bearer token request to `/v1/messages` and reads unified headers (`anthropic-ratelimit-unified-5h-utilization`, etc.); refreshes from `~/.claude/.credentials.json` on 401
+### Two auth modes drive all conditional logic
 
-**Data flow:**
+- **API key** (`sk-ant-api03-*`): `GET /v1/models` (result cached 1h, parsed via regex to select cheapest Haiku) → `POST /v1/messages` → reads headers `anthropic-ratelimit-tokens-remaining/limit/requests-remaining/requests-limit/tokens-reset`
+- **OAuth** (`sk-ant-oat01-*`): `POST /v1/messages` with Bearer token → reads `anthropic-ratelimit-unified-5h-utilization`, `unified-7d-utilization`, `unified-5h-reset`, `unified-7d-reset`, `unified-status`. On 401 auto-refreshes token from `~/.claude/.credentials.json` via regex, retries once. `data.isUnified = true` flags OAuth mode throughout the codebase.
+
+### Data flow
 
 ```
-Widget install → ClaudeApiService.startPolling()
-    → ScheduledExecutorService fires every N seconds
-    → fetch() → HTTP request → parse headers → TokenUsageData
-    → trackHistory() (max 30 points, persisted in settings)
-    → checkThresholds() (notifications, once per crossing)
-    → notify all DataUpdateListener (widget repaint, settings status label)
+ClaudeStatusBarWidgetFactory.install()
+  → ClaudeApiService.startPolling()          (APP-level singleton)
+  → ScheduledExecutorService (daemon thread "ClaudeTokenMonitor")
+  → fetch() every N seconds (default 30)
+  → HTTP → parse headers → TokenUsageData
+  → trackHistory()   max 30 HistoryPoints, serialized to settings as
+                     pipe-delimited CSV "timestamp,util5h,util7d|..."
+  → checkThresholds() fires balloon notification once per threshold crossing
+                      (notified5h / notified7d flags reset when usage drops)
+  → notify DataUpdateListeners → SwingUtilities.invokeLater → widget repaint
 ```
 
-**Key source files** (all in `src/main/kotlin/com/claudemonitor/`):
+### Key source files (all in `src/main/kotlin/com/claudemonitor/`)
 
 | File | Role |
 |------|------|
 | `services/ClaudeApiService.kt` | Polling engine, HTTP, OAuth refresh, history, threshold alerts |
-| `model/TokenUsageData.kt` | Data class for all parsed API header values |
+| `model/TokenUsageData.kt` | Data class; `isUnified` bool gates all API-key vs OAuth branching |
 | `settings/ClaudeSettings.kt` | Persistent app-level config (`claude-token-monitor.xml`) |
-| `settings/ClaudeSettingsConfigurable.kt` | Settings UI (5 sections, live preview, validation) |
-| `statusbar/ClaudeStatusBarWidget.kt` | Per-project widget: custom rendering, click handling |
-| `statusbar/ClaudeToolTip.kt` | Hover popup with sparkline chart and animated progress bars |
-| `settings/Lang.kt` | All UI strings, 3 languages (EN, UK, DE), via `S.<property>` |
+| `settings/ClaudeSettingsConfigurable.kt` | Settings UI (5 sections, live preview) |
+| `statusbar/ClaudeStatusBarWidget.kt` | Per-project widget: sizing, paint, click/hover handling |
+| `statusbar/WidgetRenderer.kt` | Stateless drawing primitives shared by widget and settings preview |
+| `statusbar/ClaudeToolTip.kt` | Hover popup: animated rings/bars, sparkline chart |
+| `settings/Lang.kt` | All UI strings via `S.<property>`, 3 languages (EN, UK, DE) |
 
-**Settings** are application-scoped (shared across projects), persisted as `claude-token-monitor.xml` in the IDE config directory. Access via `ClaudeSettings.getInstance()`.
+### Widget rendering
 
-**Widget appearance** is fully configurable: rings, bars, text overlays, element order (reorderable list), and three color thresholds (`colorLow/Mid/High`). The `WidgetPreviewPanel` in settings renders a live preview using demo fill values.
+`ClaudeStatusBarWidget` owns a `ClaudeStatusPanel` (custom JPanel). Width is computed from visible elements: dot indicator (~18 px), each ring (~26 px), bars (`barLength` px), status text (~40 px). Elements are rendered in the order stored in `ClaudeSettings.elementOrder` (comma-delimited string, e.g. `"ring5h,bars,ring7d"`).
+
+`WidgetRenderer` is a stateless object with shared draw primitives:
+- `drawRing()` — circular arc with semi-transparent background track
+- `drawBar()` — horizontal rounded-rect bar with gradient fill
+- `utilizationColor()` — interpolates Low→Mid→High color based on `thresholdLowMid` / `thresholdMidHigh` settings (defaults 80% / 95%)
+- `ring5hFill()` / `bar5hFill()` etc. — normalise either token counts or OAuth utilization to 0–1
+
+**Bars-as-rings mode** (`barsAsRings = true`): the same fill values are rendered as circular arcs instead of linear bars. This changes both the widget layout and the popup layout significantly.
+
+### Popup (ClaudeToolTip.kt)
+
+`ClaudePopupContent` → `ContentPanel` (custom JPanel, full manual paint). Opens on hover (3 s auto-hide timer) or via `ClaudeShowPopupAction` (Alt+Shift+C).
+
+`getPreferredSize()` delegates to `computeContentHeight()` which mirrors the `paintComponent` y-tracking logic exactly — always keep these two in sync when adding content rows.
+
+Paint branches by `(isUnified × barsAsRings)`:
+1. OAuth + barsAsRings → `drawFourRingRow` (4 × 60 px rings)
+2. OAuth + bars → `drawSection` × 2 + side rings at margins
+3. API key + barsAsRings → `drawRingRow` (2 × 80 px rings)
+4. API key + bars → `drawSection` × 2 + side rings at margins
+
+Sparkline appended when `history.size >= 3` (up to 2 lines for OAuth, 1 for API key).
+
+### Settings
+
+Application-scoped (`claude-token-monitor.xml` in IDE config dir). Access via `ClaudeSettings.getInstance()`.
+
+Notable non-obvious fields:
+- `elementOrder` — comma string controlling widget render order and the reorderable list in settings UI
+- `historyData` — pipe-delimited CSV of up to 30 `timestamp,util5h,util7d` points
+- `notifyThreshold5h` / `notifyThreshold7d` — 0 disables alert; legacy field `notifyThreshold` migrated on load
+- Color fields (`colorLow/Mid/High/Error/Idle`) stored as RGB int without alpha
+
+`WidgetPreviewPanel` in settings renders a live preview with demo fills (0.42 / 0.87 / 0.97) to show all three color zones.
 
 ## Localization
 
-All user-visible strings live in `Lang.kt` as properties on object `S`. When adding any UI text, add it to all three language branches (EN, UK, DE). The active language is read from `ClaudeSettings.getInstance().language` at access time—no caching.
+All user-visible strings live in `Lang.kt` as properties on object `S`. When adding any UI text, add it to all three language branches (EN, UK, DE). The active language is read from `ClaudeSettings.getInstance().language` at access time — no caching.
 
 ## Plugin entry points (`plugin.xml`)
 
 - `ClaudeSettings` — `applicationService` (persistent state)
 - `ClaudeStatusBarWidgetFactory` — `statusBarWidgetFactory` (one widget per project)
 - `ClaudeSettingsConfigurable` — `applicationConfigurable` under Tools menu
-- `ClaudePluginCleanupListener` — `DynamicPluginListener` (clears API key on uninstall, not update)
-- `ClaudeShowPopupAction` — keyboard action to show the hover popup
+- `ClaudePluginCleanupListener` — `DynamicPluginListener` (clears API key on uninstall, not on update)
+- `ClaudeShowPopupAction` — keyboard action Alt+Shift+C to show popup
 
 ## Versioning
 

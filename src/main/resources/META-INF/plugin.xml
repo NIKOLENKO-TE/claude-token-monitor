@@ -53,6 +53,35 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>1.0.107</h3>
+        <ul>
+          <li><b>Configurable element spacing</b> — a new <i>Element spacing</i> spinner
+              (0–20 px) in Appearance → Size controls the gap between every widget element
+              (rings, bars, text badge) independently.</li>
+          <li><b>Status text badge color follows 5h session</b> — the pill badge background
+              now uses the same Low / Mid / High color as rings and bars instead of a fixed green.</li>
+          <li><b>Gradient badge with shadow</b> — the status text pill now has a subtle
+              top-to-bottom gradient and a 1 px drop shadow for better readability.</li>
+          <li><b>Transparent badge option</b> — a new <i>Transparent badge</i> checkbox
+              renders just the colored text without any background pill.</li>
+          <li><b>Configurable text size</b> — a new <i>Text size</i> spinner (7–20 px) lets you
+              set the font size inside the status text badge independently of the IDE font.</li>
+          <li><b>Toggle % sign</b> — a <i>Show %</i> checkbox next to the text settings hides
+              the percent symbol when you prefer a plain number.</li>
+          <li><b>Badge height matches rings</b> — the status text pill is now exactly as tall as
+              the ring elements (20 px) and is always vertically centered in the status bar.</li>
+          <li><b>Single-bar default thickness raised to 20 px</b> — new installs start with a
+              thicker single bar out of the box.</li>
+        </ul>
+        <h3>1.0.97</h3>
+        <ul>
+          <li><b>Popup height adapts to content</b> — the hover popup no longer has extra
+              empty space below the chart. Height is now computed precisely from the actual
+              content instead of hardcoded constants.</li>
+          <li><b>Token context badge</b> — the <i>Show token context</i> text overlay now
+              renders inside a pill badge with a semi-transparent background, matching the
+              visual style of bars and rings.</li>
+        </ul>
         <h3>1.0.93</h3>
         <ul>
           <li><b>Popup redesigned for Bars-as-Rings mode</b> — when <i>Bars as Rings</i> is

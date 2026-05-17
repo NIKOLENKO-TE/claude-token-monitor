@@ -452,8 +452,28 @@ object S {
         Language.UK -> "Товщина панелі (1 панель):"
         Language.DE -> "Balkendicke (1 Balken):"
     }
+    val statusTextFontSizeLabel: String get() = when (l) {
+        Language.EN -> "Text size:"
+        Language.UK -> "Розмір тексту:"
+        Language.DE -> "Textgröße:"
+    }
+    val showPercentSignLabel: String get() = when (l) {
+        Language.EN -> "Show %"
+        Language.UK -> "Показувати %"
+        Language.DE -> "% anzeigen"
+    }
+    val badgeTransparentLabel: String get() = when (l) {
+        Language.EN -> "Transparent badge"
+        Language.UK -> "Прозорий бейдж"
+        Language.DE -> "Transparentes Badge"
+    }
     val pixelsUnit: String get() = when (l) {
         Language.EN -> "px"; Language.UK -> "пкс"; Language.DE -> "px"
+    }
+    val elementSpacingLabel: String get() = when (l) {
+        Language.EN -> "Element spacing:"
+        Language.UK -> "Відступ між елементами:"
+        Language.DE -> "Elementabstand:"
     }
 
     // OAuth token expiry

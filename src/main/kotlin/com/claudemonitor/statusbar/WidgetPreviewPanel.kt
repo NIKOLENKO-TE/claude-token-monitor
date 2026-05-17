@@ -26,7 +26,10 @@ class WidgetPreviewPanel : JPanel() {
     var colorError = Color(0xEF4444)
     var colorIdle  = Color(0x646464)
     var barLength = 70
-    var barThickness = 8
+    var barThickness = 20
+    var statusTextFontSize = 11
+    var badgeTransparent = false
+    var elementSpacing = 6
 
     // Fixed demo fill values to show all three color zones
     private val FILL_LOW  = 0.42f
@@ -52,7 +55,7 @@ class WidgetPreviewPanel : JPanel() {
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
 
         val D           = WidgetRenderer.D
-        val GAP         = WidgetRenderer.GAP
+        val GAP         = elementSpacing
         val BAR_H       = WidgetRenderer.BAR_H
         val BAR_GAP     = WidgetRenderer.BAR_GAP
         val STROKE      = ringStroke.toFloat()
@@ -83,7 +86,10 @@ class WidgetPreviewPanel : JPanel() {
                 }
             }
         }
-        if (showStatusText) totalW += WidgetRenderer.TEXT_W + GAP
+        if (showStatusText) {
+            val badgeFM = getFontMetrics(font.deriveFont(Font.BOLD, statusTextFontSize.toFloat()))
+            totalW += badgeFM.stringWidth("99%") + WidgetRenderer.TEXT_PAD_H + GAP
+        }
         if (totalW > GAP) totalW -= GAP
 
         var x = ((width - totalW) / 2).coerceAtLeast(4)
@@ -134,11 +140,32 @@ class WidgetPreviewPanel : JPanel() {
 
         if (showStatusText) {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
-            g2.font = font.deriveFont(Font.BOLD, 10f)
-            val color = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
-            g2.color = color
+            g2.font = font.deriveFont(Font.BOLD, statusTextFontSize.toFloat())
             val fm = g2.fontMetrics
-            g2.drawString("42%", x, cy + fm.ascent / 2 - 1)
+            val text = "42%"
+            val bw = fm.stringWidth(text) + WidgetRenderer.TEXT_PAD_H
+            val bh = WidgetRenderer.D
+            val by = cy - bh / 2
+            val baseColor = WidgetRenderer.utilizationColor(FILL_LOW, colorLow, colorMid, colorHigh, thrLow, thrHigh)
+            val tx = x + (bw - fm.stringWidth(text)) / 2
+            val ty = by + (bh - fm.height) / 2 + fm.ascent
+            if (badgeTransparent) {
+                g2.paint = baseColor
+            } else {
+                val badgeBot = Color(baseColor.red, baseColor.green, baseColor.blue, 220)
+                val badgeTop = Color(
+                    (baseColor.red   + (255 - baseColor.red)   * 0.4f).toInt().coerceIn(0, 255),
+                    (baseColor.green + (255 - baseColor.green) * 0.4f).toInt().coerceIn(0, 255),
+                    (baseColor.blue  + (255 - baseColor.blue)  * 0.4f).toInt().coerceIn(0, 255),
+                    220
+                )
+                g2.paint = GradientPaint(x.toFloat(), by.toFloat(), badgeTop, x.toFloat(), (by + bh).toFloat(), badgeBot)
+                g2.fillRoundRect(x, by, bw, bh, bh, bh)
+                g2.paint = Color(0, 0, 0, 90)
+                g2.drawString(text, tx + 1, ty + 1)
+                g2.paint = Color.WHITE
+            }
+            g2.drawString(text, tx, ty)
         }
 
         g2.dispose()
