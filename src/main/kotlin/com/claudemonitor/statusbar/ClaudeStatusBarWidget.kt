@@ -412,8 +412,8 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
             g2.font = font.deriveFont(Font.BOLD, s.statusTextFontSize.toFloat())
             val fm = g2.fontMetrics
             val bw = fm.stringWidth(text) + WidgetRenderer.TEXT_PAD_H
-            val bh = WidgetRenderer.D
-            val by = cy - bh / 2
+            val bh = WidgetRenderer.D - 1   // rings render 1px shorter due to stroke inset
+            val by = cy - WidgetRenderer.D / 2  // top stays at same position as ring bounding box
             val tx = x + (bw - fm.stringWidth(text)) / 2
             val ty = by + (bh - fm.height) / 2 + fm.ascent
             if (s.badgeTransparent) {
