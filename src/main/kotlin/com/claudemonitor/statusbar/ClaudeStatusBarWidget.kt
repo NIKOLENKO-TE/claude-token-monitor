@@ -207,7 +207,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     init {
         isOpaque = false
-        border = JBUI.Borders.empty(0, 4)
+        border = JBUI.Borders.empty(0, 4, 0, 0)
         cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
 
         addMouseListener(object : MouseAdapter() {
@@ -287,7 +287,12 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         }
         if (s.showStatusText) {
             val badgeFM = getFontMetrics(font.deriveFont(Font.BOLD, s.statusTextFontSize.toFloat()))
-            val bw = badgeFM.stringWidth("99%") + WidgetRenderer.TEXT_PAD_H
+            val sample = when (s.textFormat) {
+                StatusTextFormat.PERCENT    -> if (s.showPercentSign) "100%" else "100"
+                StatusTextFormat.TOKENS     -> "999k"
+                StatusTextFormat.RESET_TIME -> "59m"
+            }
+            val bw = badgeFM.stringWidth(sample) + WidgetRenderer.TEXT_PAD_H
             w += bw + gap
             trailingGap = gap
         }
