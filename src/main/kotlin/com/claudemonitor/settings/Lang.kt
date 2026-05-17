@@ -476,6 +476,95 @@ object S {
         Language.DE -> "Elementabstand:"
     }
 
+    // Coffee footer in popup
+    val coffeeLink: String get() = when (l) {
+        Language.EN -> "☕ Buy me a coffee"
+        Language.UK -> "☕ Пригости кавою"
+        Language.DE -> "☕ Kauf mir einen Kaffee"
+    }
+
+    // Logo animation tuning section
+    val logoAnimSection: String get() = when (l) {
+        Language.EN -> "Logo Animation (Tuning)"
+        Language.UK -> "Анімація логотипу (налаштування)"
+        Language.DE -> "Logo-Animation (Feinabstimmung)"
+    }
+    val logoRotSpeedLabel: String get() = when (l) {
+        Language.EN -> "Rotation speed:"; Language.UK -> "Швидкість обертання:"; Language.DE -> "Rotationsgeschw.:"
+    }
+    val logoBreatheAmpLabel: String get() = when (l) {
+        Language.EN -> "Breathe amplitude:"; Language.UK -> "Амплітуда дихання:"; Language.DE -> "Atemamplitude:"
+    }
+    val logoBreatheSpeedLabel: String get() = when (l) {
+        Language.EN -> "Breathe speed:"; Language.UK -> "Швидкість дихання:"; Language.DE -> "Atemgeschw.:"
+    }
+    val logoGlitchFreqLabel: String get() = when (l) {
+        Language.EN -> "Glitch freq:"; Language.UK -> "Частота глітчу:"; Language.DE -> "Glitch-Freq.:"
+    }
+    val logoNoiseCountLabel: String get() = when (l) {
+        Language.EN -> "Noise pixels:"; Language.UK -> "Пікселі шуму:"; Language.DE -> "Rauschpixel:"
+    }
+    val logoParticleCountLabel: String get() = when (l) {
+        Language.EN -> "Particles:"; Language.UK -> "Частинки:"; Language.DE -> "Partikel:"
+    }
+    val logoTrailLenLabel: String get() = when (l) {
+        Language.EN -> "Trail length:"; Language.UK -> "Довжина шлейфу:"; Language.DE -> "Schweif-Länge:"
+    }
+    val logoOrbitSpeedLabel: String get() = when (l) {
+        Language.EN -> "Orbit speed:"; Language.UK -> "Швидкість орбіти:"; Language.DE -> "Orbitgeschw.:"
+    }
+    val logoMarbleCountLabel: String get() = when (l) {
+        Language.EN -> "Glass marbles:"; Language.UK -> "Скляні кульки:"; Language.DE -> "Glasmurmeln:"
+    }
+    val logoAnimResetBtn: String get() = when (l) {
+        Language.EN -> "Reset to defaults"; Language.UK -> "Скинути за замовч."; Language.DE -> "Standard wiederherstellen"
+    }
+    val popupHideDelayLabel: String get() = when (l) {
+        Language.EN -> "Popup hide delay:"
+        Language.UK -> "Затримка закриття popup:"
+        Language.DE -> "Popup-Verzögerung:"
+    }
+    val popupHideDelayUnit: String get() = when (l) {
+        Language.EN -> "ms"; Language.UK -> "мс"; Language.DE -> "ms"
+    }
+
+    // Chart time interval setting
+    val chartIntervalLabel: String get() = when (l) {
+        Language.EN -> "Chart interval:"; Language.UK -> "Інтервал графіку:"; Language.DE -> "Diagramm-Intervall:"
+    }
+    val chartIntervalSession: String get() = when (l) {
+        Language.EN -> "Session"; Language.UK -> "Сесія"; Language.DE -> "Sitzung"
+    }
+    val chartInterval10min: String get() = when (l) {
+        Language.EN -> "10 min"; Language.UK -> "10 хв"; Language.DE -> "10 Min"
+    }
+    val chartInterval1h: String get() = when (l) {
+        Language.EN -> "1 hour"; Language.UK -> "1 год"; Language.DE -> "1 Std"
+    }
+    val chartInterval5h: String get() = when (l) {
+        Language.EN -> "5 hours"; Language.UK -> "5 год"; Language.DE -> "5 Std"
+    }
+
+    // Chart section
+    val chartSection: String get() = when (l) {
+        Language.EN -> "Chart"; Language.UK -> "Графік"; Language.DE -> "Diagramm"
+    }
+    val showChartLabel: String get() = when (l) {
+        Language.EN -> "Show chart"; Language.UK -> "Показати графік"; Language.DE -> "Diagramm anzeigen"
+    }
+    val chartSeries5hUsage: String get() = when (l) {
+        Language.EN -> "5h usage (5h_u)"; Language.UK -> "5г використання (5h_u)"; Language.DE -> "5h-Nutzung (5h_u)"
+    }
+    val chartSeries5hLeft: String get() = when (l) {
+        Language.EN -> "5h time left (5h_l)"; Language.UK -> "5г залишок часу (5h_l)"; Language.DE -> "5h verbleibend (5h_l)"
+    }
+    val chartSeries7dUsage: String get() = when (l) {
+        Language.EN -> "7d usage (7d_u)"; Language.UK -> "7д використання (7d_u)"; Language.DE -> "7d-Nutzung (7d_u)"
+    }
+    val chartSeries7dLeft: String get() = when (l) {
+        Language.EN -> "7d time left (7d_l)"; Language.UK -> "7д залишок часу (7d_l)"; Language.DE -> "7d verbleibend (7d_l)"
+    }
+
     // OAuth token expiry
     val oauthTokenExpired: String get() = when (l) {
         Language.EN -> "OAuth token expired — use ⚡ Auto-fill to refresh"

@@ -160,6 +160,7 @@ class ClaudeStatusBarWidget(private val project: Project) : CustomStatusBarWidge
     private val panel = ClaudeStatusPanel(project)
     private val updateListener: () -> Unit = {
         SwingUtilities.invokeLater {
+            panel.triggerUpdateFlash()
             panel.invalidate()
             panel.repaint()
         }
@@ -186,21 +187,29 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
     // Animation state
     private var animPhase = 0f
+    @Volatile private var updateFlashProgress = 0f
     private val animTimer = Timer(40) {
         if (isDisplayable) {
+            var dirty = false
             if (ClaudeApiService.getInstance().isFetching) {
                 animPhase = (animPhase + 0.2f) % (2f * Math.PI.toFloat())
-                repaint()
+                dirty = true
             } else if (animPhase != 0f) {
                 animPhase = 0f
-                repaint()
+                dirty = true
             }
+            if (updateFlashProgress > 0f) {
+                updateFlashProgress = (updateFlashProgress - 0.04f).coerceAtLeast(0f)
+                dirty = true
+            }
+            if (dirty) repaint()
         } else {
             (it.source as Timer).stop()
         }
     }.apply { isRepeats = true; start() }
 
     fun stopAnimTimer() { animTimer.stop() }
+    fun triggerUpdateFlash() { updateFlashProgress = 1f }
 
     // Click target for the refresh dot
     private var dotClickRect: Rectangle? = null
@@ -229,6 +238,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 showHoverPopup()
             }
             override fun mouseExited(e: MouseEvent) {
+                hideDelay.delay = ClaudeSettings.getInstance().popupHideDelayMs
                 hideDelay.restart()
             }
         })
@@ -271,7 +281,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         val s = ClaudeSettings.getInstance()
         val gap = s.elementSpacing
         var w = insets.left + insets.right
-        if (s.showDot) w += WidgetRenderer.INDICATOR_D + 4
+        if (s.showDot) w += WidgetRenderer.INDICATOR_D + 4 + 5
         var trailingGap = 0
         for (id in s.elementOrder) {
             when (id) {
@@ -329,8 +339,18 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
 
         // ── Status ring indicator ──
         if (s.showDot) {
-            dotClickRect = Rectangle(x, 0, WidgetRenderer.INDICATOR_D + 4, height)
-            WidgetRenderer.drawStatusIndicator(g2, x + WidgetRenderer.INDICATOR_D / 2, cy, statusColor, animPhase, ClaudeApiService.getInstance().isFetching, s.indicatorStroke.toFloat())
+            dotClickRect = Rectangle(x, 0, WidgetRenderer.INDICATOR_D + 4 + 5, height)
+            x += 5
+            val indicCx = x + WidgetRenderer.INDICATOR_D / 2
+            if (updateFlashProgress > 0f) {
+                val expand = WidgetRenderer.INDICATOR_D * 0.9f * (1f - updateFlashProgress)
+                val flashR = (WidgetRenderer.INDICATOR_D / 2f + expand).toInt()
+                val flashAlpha = (130 * updateFlashProgress * updateFlashProgress).toInt().coerceIn(0, 130)
+                g2.color = Color(statusColor.red, statusColor.green, statusColor.blue, flashAlpha)
+                g2.stroke = BasicStroke(1.5f)
+                g2.drawOval(indicCx - flashR, cy - flashR, flashR * 2, flashR * 2)
+            }
+            WidgetRenderer.drawStatusIndicator(g2, indicCx, cy, statusColor, animPhase, ClaudeApiService.getInstance().isFetching, s.indicatorStroke.toFloat())
             x += WidgetRenderer.INDICATOR_D + 4
         }
 
@@ -465,7 +485,11 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                     if (diff > 0) {
                         val h = diff / 3600
                         val m = (diff % 3600) / 60
-                        if (h > 0) "${h}:${m.toString().padStart(2, '0')}" else "${m}m"
+                        when {
+                            h > 0      -> "${h}:${m.toString().padStart(2, '0')}"
+                            diff < 60  -> ":${diff.toString().padStart(2, '0')}"
+                            else       -> "0:${m.toString().padStart(2, '0')}"
+                        }
                     } else "—"
                 } else "…"
             }

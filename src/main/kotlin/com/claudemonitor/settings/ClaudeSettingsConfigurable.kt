@@ -1,6 +1,7 @@
 package com.claudemonitor.settings
 
 import com.claudemonitor.services.ClaudeApiService
+import com.claudemonitor.statusbar.LogoAnimPreviewPanel
 import com.claudemonitor.statusbar.WidgetPreviewPanel
 import com.intellij.ide.BrowserUtil
 import javax.swing.SwingUtilities
@@ -97,6 +98,29 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showPopupDotToggle: ToggleSwitch? = null
     private var barsAsRingsToggle: ToggleSwitch? = null
 
+    // Logo animation preview + spinners
+    private var logoPreviewPanel: LogoAnimPreviewPanel? = null
+    private var logoRotSpeedSpinner: JSpinner? = null
+    private var logoBreatheAmpSpinner: JSpinner? = null
+    private var logoBreatheSpeedSpinner: JSpinner? = null
+    private var logoGlitchFreqSpinner: JSpinner? = null
+    private var logoNoiseCountSpinner: JSpinner? = null
+    private var logoParticleCountSpinner: JSpinner? = null
+    private var logoTrailLenSpinner: JSpinner? = null
+    private var logoOrbitSpeedSpinner: JSpinner? = null
+    private var logoMarbleCountSpinner: JSpinner? = null
+    private var popupHideDelaySpinner: JSpinner? = null
+    private var chartTimeIntervalCombo: JComboBox<ChartTimeInterval>? = null
+    private var showChartToggle: ToggleSwitch? = null
+    private var chartShow5hUsageToggle: ToggleSwitch? = null
+    private var chartShow5hLeftToggle: ToggleSwitch? = null
+    private var chartShow7dUsageToggle: ToggleSwitch? = null
+    private var chartShow7dLeftToggle: ToggleSwitch? = null
+    private var chartColor5hUsagePanel: ColorPanel? = null
+    private var chartColor5hLeftPanel: ColorPanel? = null
+    private var chartColor7dUsagePanel: ColorPanel? = null
+    private var chartColor7dLeftPanel: ColorPanel? = null
+
     private var showRing5h = true
     private var showRing7d = true
     private var showBar5h  = true
@@ -133,6 +157,8 @@ class ClaudeSettingsConfigurable : Configurable {
             add(buildOptionsSection())
             add(Box.createVerticalStrut(8))
             add(buildAppearanceSection())
+            add(Box.createVerticalStrut(8))
+            add(buildLogoAnimSection())
             add(Box.createVerticalStrut(8))
             add(buildStatusSection())
         }
@@ -202,6 +228,13 @@ class ClaudeSettingsConfigurable : Configurable {
         row7d.add(notify7dSpinner!!)
         row7d.add(JLabel("%"))
         p.add(row7d, gbc(1, 4, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+
+        p.add(JLabel(S.popupHideDelayLabel), gbc(0, 5, top = 6))
+        popupHideDelaySpinner = JSpinner(SpinnerNumberModel(s.popupHideDelayMs.coerceIn(500, 30000), 500, 30000, 500))
+        val rowDelay = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
+        rowDelay.add(popupHideDelaySpinner!!)
+        rowDelay.add(JLabel(S.popupHideDelayUnit))
+        p.add(rowDelay, gbc(1, 5, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
 
         return p
     }
@@ -336,6 +369,10 @@ class ClaudeSettingsConfigurable : Configurable {
         // ── Size sub-section ─────────────────────────────────────────────────
         p.add(subSectionSep(S.sizeLabel))
 
+        chartTimeIntervalCombo = JComboBox(ChartTimeInterval.entries.toTypedArray()).apply {
+            selectedItem = s.chartTimeInterval
+        }
+
         ringStrokeSpinner = JSpinner(SpinnerNumberModel(s.ringStroke.coerceIn(1, 10), 1, 10, 1)).also {
             (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
             it.addChangeListener { updatePreview() }
@@ -365,8 +402,6 @@ class ClaudeSettingsConfigurable : Configurable {
             add(JLabel(S.ringStrokeLabel));      add(ringStrokeSpinner!!);      add(JLabel(S.pixelsUnit))
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.indicatorStrokeLabel)); add(indicatorStrokeSpinner!!); add(JLabel(S.pixelsUnit))
-            add(Box.createHorizontalStrut(8))
-            add(JLabel(S.chartHeightLabel));     add(chartHeightSpinner!!);     add(JLabel(S.pixelsUnit))
         })
         p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
             isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
@@ -375,6 +410,46 @@ class ClaudeSettingsConfigurable : Configurable {
             add(JLabel(S.barThicknessLabel)); add(barThicknessSpinner!!); add(JLabel(S.pixelsUnit))
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.elementSpacingLabel)); add(elementSpacingSpinner!!); add(JLabel(S.pixelsUnit))
+        })
+
+        // ── Chart sub-section ─────────────────────────────────────────────
+        p.add(subSectionSep(S.chartSection))
+
+        val showChartT = ToggleSwitch(s.showChart).also { showChartToggle = it }
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(showChartT); add(JLabel(S.showChartLabel))
+            add(Box.createHorizontalStrut(12))
+            add(JLabel(S.chartHeightLabel)); add(chartHeightSpinner!!); add(JLabel(S.pixelsUnit))
+            add(Box.createHorizontalStrut(8))
+            add(JLabel(S.chartIntervalLabel)); add(chartTimeIntervalCombo!!)
+        })
+
+        chartColor5hUsagePanel = ColorPanel().apply { selectedColor = s.chartColor5hUsage }
+        chartColor5hLeftPanel  = ColorPanel().apply { selectedColor = s.chartColor5hLeft  }
+        chartColor7dUsagePanel = ColorPanel().apply { selectedColor = s.chartColor7dUsage }
+        chartColor7dLeftPanel  = ColorPanel().apply { selectedColor = s.chartColor7dLeft  }
+
+        val show5hU = ToggleSwitch(s.chartShow5hUsage).also { chartShow5hUsageToggle = it }
+        val show5hL = ToggleSwitch(s.chartShow5hLeft).also  { chartShow5hLeftToggle  = it }
+        val show7dU = ToggleSwitch(s.chartShow7dUsage).also { chartShow7dUsageToggle = it }
+        val show7dL = ToggleSwitch(s.chartShow7dLeft).also  { chartShow7dLeftToggle  = it }
+
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(show5hU); add(JLabel(S.chartSeries5hUsage)); add(chartColor5hUsagePanel!!)
+        })
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(show5hL); add(JLabel(S.chartSeries5hLeft)); add(chartColor5hLeftPanel!!)
+        })
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(show7dU); add(JLabel(S.chartSeries7dUsage)); add(chartColor7dUsagePanel!!)
+        })
+        p.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(show7dL); add(JLabel(S.chartSeries7dLeft)); add(chartColor7dLeftPanel!!)
         })
 
         return p
@@ -544,6 +619,112 @@ class ClaudeSettingsConfigurable : Configurable {
         p.refresh()
     }
 
+    // ─────────────── Logo Animation section ───────────────
+
+    private fun buildLogoAnimSection(): JPanel {
+        val s = ClaudeSettings.getInstance()
+        val p = sectionPanel(S.logoAnimSection)
+
+        fun dblSpinner(v: Double, min: Double, max: Double, step: Double, cols: Int = 5): JSpinner =
+            JSpinner(SpinnerNumberModel(v, min, max, step)).also {
+                (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = cols
+            }
+
+        logoRotSpeedSpinner      = dblSpinner(s.logoRotSpeed.toDouble(),       0.01, 0.30, 0.01).also { it.addChangeListener { updateLogoPreview() } }
+        logoBreatheAmpSpinner    = dblSpinner(s.logoBreatheAmp.toDouble(),     0.00, 0.50, 0.02).also { it.addChangeListener { updateLogoPreview() } }
+        logoBreatheSpeedSpinner  = dblSpinner(s.logoBreatheSpeed.toDouble(),   0.10, 3.00, 0.05).also { it.addChangeListener { updateLogoPreview() } }
+        logoGlitchFreqSpinner    = dblSpinner(s.logoGlitchFreq.toDouble(),     0.00, 1.00, 0.05).also { it.addChangeListener { updateLogoPreview() } }
+        logoNoiseCountSpinner    = JSpinner(SpinnerNumberModel(s.logoNoiseCount,    0, 50, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
+            it.addChangeListener { updateLogoPreview() }
+        }
+        logoParticleCountSpinner = JSpinner(SpinnerNumberModel(s.logoParticleCount, 0, 20, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
+            it.addChangeListener { updateLogoPreview() }
+        }
+        logoTrailLenSpinner      = JSpinner(SpinnerNumberModel(s.logoTrailLen,      0, 20, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
+            it.addChangeListener { updateLogoPreview() }
+        }
+        logoOrbitSpeedSpinner    = dblSpinner(s.logoOrbitSpeed.toDouble(),     0.50, 10.00, 0.10).also { it.addChangeListener { updateLogoPreview() } }
+        logoMarbleCountSpinner   = JSpinner(SpinnerNumberModel(s.logoMarbleCount, 0, 10, 1)).also {
+            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
+            it.addChangeListener { updateLogoPreview() }
+        }
+
+        // Animated logo preview — right column, spans all spinner rows
+        logoPreviewPanel = LogoAnimPreviewPanel().apply {
+            rotSpeed      = s.logoRotSpeed
+            breatheAmp    = s.logoBreatheAmp
+            breatheSpeed  = s.logoBreatheSpeed
+            glitchFreq    = s.logoGlitchFreq
+            noiseCount    = s.logoNoiseCount
+            particleCount = s.logoParticleCount
+            trailLen      = s.logoTrailLen
+            orbitSpeed    = s.logoOrbitSpeed
+            marbleCount   = s.logoMarbleCount
+        }
+        p.add(logoPreviewPanel!!, GridBagConstraints().apply {
+            gridx = 2; gridy = 0; gridheight = 9; gridwidth = 1
+            weightx = 0.0; weighty = 0.0
+            fill = GridBagConstraints.NONE
+            anchor = GridBagConstraints.NORTH
+            insets = Insets(6, 12, 6, 6)
+        })
+
+        var row = 0
+        fun addRow(label: String, spinner: JSpinner, r: Int) {
+            p.add(JLabel(label), gbc(0, r, top = 6))
+            p.add(spinner, gbc(1, r, fill = GridBagConstraints.NONE, weightX = 0.0, top = 6))
+        }
+        addRow(S.logoRotSpeedLabel,      logoRotSpeedSpinner!!,      row++)
+        addRow(S.logoBreatheAmpLabel,    logoBreatheAmpSpinner!!,    row++)
+        addRow(S.logoBreatheSpeedLabel,  logoBreatheSpeedSpinner!!,  row++)
+        addRow(S.logoOrbitSpeedLabel,    logoOrbitSpeedSpinner!!,    row++)
+        addRow(S.logoGlitchFreqLabel,    logoGlitchFreqSpinner!!,    row++)
+        addRow(S.logoNoiseCountLabel,    logoNoiseCountSpinner!!,    row++)
+        addRow(S.logoParticleCountLabel, logoParticleCountSpinner!!, row++)
+        addRow(S.logoTrailLenLabel,      logoTrailLenSpinner!!,      row++)
+        addRow(S.logoMarbleCountLabel,   logoMarbleCountSpinner!!,   row++)
+
+        // Reset to defaults button
+        val resetBtn = JButton(S.logoAnimResetBtn).apply {
+            addActionListener { resetLogoAnimToDefaults() }
+        }
+        p.add(resetBtn, GridBagConstraints().apply {
+            gridx = 0; gridy = row; gridwidth = 2
+            anchor = GridBagConstraints.WEST; insets = Insets(8, 6, 4, 6)
+        })
+
+        return p
+    }
+
+    private fun resetLogoAnimToDefaults() {
+        logoRotSpeedSpinner?.value      = 0.06
+        logoBreatheAmpSpinner?.value    = 0.26
+        logoBreatheSpeedSpinner?.value  = 1.15
+        logoOrbitSpeedSpinner?.value    = 2.6
+        logoGlitchFreqSpinner?.value    = 0.12
+        logoNoiseCountSpinner?.value    = 14
+        logoParticleCountSpinner?.value = 5
+        logoTrailLenSpinner?.value      = 5
+        logoMarbleCountSpinner?.value   = 3
+        updateLogoPreview()
+    }
+
+    private fun updateLogoPreview() {
+        val lp = logoPreviewPanel ?: return
+        lp.rotSpeed      = (logoRotSpeedSpinner?.value      as? Double)?.toFloat() ?: lp.rotSpeed
+        lp.breatheAmp    = (logoBreatheAmpSpinner?.value    as? Double)?.toFloat() ?: lp.breatheAmp
+        lp.breatheSpeed  = (logoBreatheSpeedSpinner?.value  as? Double)?.toFloat() ?: lp.breatheSpeed
+        lp.glitchFreq    = (logoGlitchFreqSpinner?.value    as? Double)?.toFloat() ?: lp.glitchFreq
+        lp.noiseCount    = (logoNoiseCountSpinner?.value    as? Int)               ?: lp.noiseCount
+        lp.particleCount = (logoParticleCountSpinner?.value as? Int)               ?: lp.particleCount
+        lp.trailLen      = (logoTrailLenSpinner?.value      as? Int)               ?: lp.trailLen
+        lp.orbitSpeed    = (logoOrbitSpeedSpinner?.value    as? Double)?.toFloat() ?: lp.orbitSpeed
+        lp.marbleCount   = (logoMarbleCountSpinner?.value   as? Int)               ?: lp.marbleCount
+    }
+
     // ─────────────── Status section ───────────────
 
     private fun buildStatusSection(): JPanel {
@@ -618,6 +799,26 @@ class ClaudeSettingsConfigurable : Configurable {
             || showPercentSignCheck?.isSelected != s.showPercentSign
             || badgeTransparentCheck?.isSelected != s.badgeTransparent
             || (elementSpacingSpinner?.value as? Int) != s.elementSpacing
+            || (logoRotSpeedSpinner?.value      as? Double)?.toFloat() != s.logoRotSpeed
+            || (logoBreatheAmpSpinner?.value    as? Double)?.toFloat() != s.logoBreatheAmp
+            || (logoBreatheSpeedSpinner?.value  as? Double)?.toFloat() != s.logoBreatheSpeed
+            || (logoGlitchFreqSpinner?.value    as? Double)?.toFloat() != s.logoGlitchFreq
+            || (logoNoiseCountSpinner?.value    as? Int)               != s.logoNoiseCount
+            || (logoParticleCountSpinner?.value as? Int)               != s.logoParticleCount
+            || (logoTrailLenSpinner?.value      as? Int)               != s.logoTrailLen
+            || (logoOrbitSpeedSpinner?.value    as? Double)?.toFloat() != s.logoOrbitSpeed
+            || (logoMarbleCountSpinner?.value   as? Int)               != s.logoMarbleCount
+            || (popupHideDelaySpinner?.value    as? Int)               != s.popupHideDelayMs
+            || chartTimeIntervalCombo?.selectedItem as? ChartTimeInterval != s.chartTimeInterval
+            || showChartToggle?.isSelected        != s.showChart
+            || chartShow5hUsageToggle?.isSelected != s.chartShow5hUsage
+            || chartShow5hLeftToggle?.isSelected  != s.chartShow5hLeft
+            || chartShow7dUsageToggle?.isSelected != s.chartShow7dUsage
+            || chartShow7dLeftToggle?.isSelected  != s.chartShow7dLeft
+            || chartColor5hUsagePanel?.selectedColor != s.chartColor5hUsage
+            || chartColor5hLeftPanel?.selectedColor  != s.chartColor5hLeft
+            || chartColor7dUsagePanel?.selectedColor != s.chartColor7dUsage
+            || chartColor7dLeftPanel?.selectedColor  != s.chartColor7dLeft
     }
 
     override fun apply() {
@@ -654,6 +855,26 @@ class ClaudeSettingsConfigurable : Configurable {
         showPercentSignCheck?.let { s.showPercentSign = it.isSelected }
         badgeTransparentCheck?.let { s.badgeTransparent = it.isSelected }
         (elementSpacingSpinner?.value as? Int)?.let { s.elementSpacing = it }
+        (logoRotSpeedSpinner?.value      as? Double)?.toFloat()?.let { s.logoRotSpeed      = it }
+        (logoBreatheAmpSpinner?.value    as? Double)?.toFloat()?.let { s.logoBreatheAmp    = it }
+        (logoBreatheSpeedSpinner?.value  as? Double)?.toFloat()?.let { s.logoBreatheSpeed  = it }
+        (logoGlitchFreqSpinner?.value    as? Double)?.toFloat()?.let { s.logoGlitchFreq    = it }
+        (logoNoiseCountSpinner?.value    as? Int)              ?.let { s.logoNoiseCount     = it }
+        (logoParticleCountSpinner?.value as? Int)              ?.let { s.logoParticleCount  = it }
+        (logoTrailLenSpinner?.value      as? Int)              ?.let { s.logoTrailLen       = it }
+        (logoOrbitSpeedSpinner?.value    as? Double)?.toFloat()?.let { s.logoOrbitSpeed     = it }
+        (logoMarbleCountSpinner?.value   as? Int)              ?.let { s.logoMarbleCount    = it }
+        (popupHideDelaySpinner?.value    as? Int)              ?.let { s.popupHideDelayMs   = it }
+        (chartTimeIntervalCombo?.selectedItem as? ChartTimeInterval)?.let { s.chartTimeInterval = it }
+        showChartToggle?.let        { s.showChart        = it.isSelected }
+        chartShow5hUsageToggle?.let { s.chartShow5hUsage = it.isSelected }
+        chartShow5hLeftToggle?.let  { s.chartShow5hLeft  = it.isSelected }
+        chartShow7dUsageToggle?.let { s.chartShow7dUsage = it.isSelected }
+        chartShow7dLeftToggle?.let  { s.chartShow7dLeft  = it.isSelected }
+        chartColor5hUsagePanel?.selectedColor?.let { s.chartColor5hUsage = it }
+        chartColor5hLeftPanel?.selectedColor?.let  { s.chartColor5hLeft  = it }
+        chartColor7dUsagePanel?.selectedColor?.let { s.chartColor7dUsage = it }
+        chartColor7dLeftPanel?.selectedColor?.let  { s.chartColor7dLeft  = it }
         ClaudeApiService.getInstance().startPolling()
     }
 
@@ -692,15 +913,36 @@ class ClaudeSettingsConfigurable : Configurable {
         badgeTransparent                   = s.badgeTransparent
         badgeTransparentCheck?.isSelected  = badgeTransparent
         elementSpacingSpinner?.value       = s.elementSpacing
-        badgeTransparentCheck?.isEnabled   = showStatusText
-        showTextToggle?.isSelected    = showStatusText
-        showDotToggle?.isSelected      = showDot
-        showPopupDotToggle?.isSelected = showPopupDot
-        barsAsRingsToggle?.isSelected  = barsAsRings
+        badgeTransparentCheck?.isEnabled      = showStatusText
+        showTextToggle?.isSelected            = showStatusText
+        showDotToggle?.isSelected             = showDot
+        showPopupDotToggle?.isSelected        = showPopupDot
+        barsAsRingsToggle?.isSelected         = barsAsRings
+        logoRotSpeedSpinner?.value            = s.logoRotSpeed.toDouble()
+        logoBreatheAmpSpinner?.value          = s.logoBreatheAmp.toDouble()
+        logoBreatheSpeedSpinner?.value        = s.logoBreatheSpeed.toDouble()
+        logoGlitchFreqSpinner?.value          = s.logoGlitchFreq.toDouble()
+        logoNoiseCountSpinner?.value          = s.logoNoiseCount
+        logoParticleCountSpinner?.value       = s.logoParticleCount
+        logoTrailLenSpinner?.value            = s.logoTrailLen
+        logoOrbitSpeedSpinner?.value          = s.logoOrbitSpeed.toDouble()
+        logoMarbleCountSpinner?.value         = s.logoMarbleCount
+        popupHideDelaySpinner?.value          = s.popupHideDelayMs
+        chartTimeIntervalCombo?.selectedItem  = s.chartTimeInterval
+        showChartToggle?.isSelected        = s.showChart
+        chartShow5hUsageToggle?.isSelected = s.chartShow5hUsage
+        chartShow5hLeftToggle?.isSelected  = s.chartShow5hLeft
+        chartShow7dUsageToggle?.isSelected = s.chartShow7dUsage
+        chartShow7dLeftToggle?.isSelected  = s.chartShow7dLeft
+        chartColor5hUsagePanel?.selectedColor = s.chartColor5hUsage
+        chartColor5hLeftPanel?.selectedColor  = s.chartColor5hLeft
+        chartColor7dUsagePanel?.selectedColor = s.chartColor7dUsage
+        chartColor7dLeftPanel?.selectedColor  = s.chartColor7dLeft
         rebuildElementList()
         textFormatCombo?.isEnabled          = showStatusText
         statusTextFontSizeSpinner?.isEnabled = showStatusText
         showPercentSignCheck?.isEnabled      = showStatusText
+        updateLogoPreview()
     }
 
     override fun disposeUIResources() {
@@ -714,6 +956,14 @@ class ClaudeSettingsConfigurable : Configurable {
         colorErrorPanel = null; colorIdlePanel = null; elementListContainer = null
         showTextToggle = null; showDotToggle = null; showPopupDotToggle = null; barsAsRingsToggle = null
         barLengthSpinner = null; barThicknessSpinner = null; statusTextFontSizeSpinner = null; showPercentSignCheck = null; badgeTransparentCheck = null; elementSpacingSpinner = null
+        logoRotSpeedSpinner = null; logoBreatheAmpSpinner = null; logoBreatheSpeedSpinner = null
+        logoGlitchFreqSpinner = null; logoNoiseCountSpinner = null; logoParticleCountSpinner = null
+        logoTrailLenSpinner = null; logoOrbitSpeedSpinner = null; logoPreviewPanel = null
+        logoMarbleCountSpinner = null; popupHideDelaySpinner = null; chartTimeIntervalCombo = null
+        showChartToggle = null; chartShow5hUsageToggle = null; chartShow5hLeftToggle = null
+        chartShow7dUsageToggle = null; chartShow7dLeftToggle = null
+        chartColor5hUsagePanel = null; chartColor5hLeftPanel = null
+        chartColor7dUsagePanel = null; chartColor7dLeftPanel = null
     }
 
     // ─────────────── Actions ───────────────

@@ -2,12 +2,17 @@ package com.claudemonitor.statusbar
 
 import com.claudemonitor.model.TokenUsageData
 import com.claudemonitor.services.ClaudeApiService
+import com.claudemonitor.services.HistoryPoint
+import com.claudemonitor.settings.ChartTimeInterval
 import com.claudemonitor.settings.ClaudeSettings
 import com.claudemonitor.settings.S
+import com.intellij.ide.BrowserUtil
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.*
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
 import java.time.Instant
 import javax.swing.JPanel
 import javax.swing.Timer
@@ -30,10 +35,25 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             private const val POPUP_SIDE_RING_STROKE = 10f
             private const val RING_SIDE_W          = POPUP_RING_SIDE_D + 8  // 65
             private const val CONTENT_W            = 310
+            private const val LOGO_D               = 32
+            private const val LOGO_GAP             = 8
+            private const val DONATE_URL           = "https://buymeacoffee.com/nikolenkote"
+
+            private val monoFont: Font by lazy {
+                val available = GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
+                val family = listOf("Anthropic Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas")
+                    .firstOrNull { it in available } ?: Font.MONOSPACED
+                Font(family, Font.PLAIN, 12)
+            }
+            // Font that can render emoji (☕) — system dialog font uses composite fallback; 1.5× bigger
+            private val emojiFont: Font by lazy { Font(Font.DIALOG, Font.PLAIN, 14) }
         }
 
         private var anim = 0f
         private var dotPhase = 0f
+        private var logoAngle = 0f
+        private var noiseFrame = 0
+        private var coffeeBounds: Rectangle? = null
         private val ticker = Timer(16) { _ ->
             var dirty = false
             if (anim < 1f) {
@@ -44,6 +64,9 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 dotPhase = (dotPhase + 0.08f) % (2f * Math.PI.toFloat())
                 dirty = true
             }
+            logoAngle = (logoAngle + ClaudeSettings.getInstance().logoRotSpeed) % (2f * Math.PI.toFloat())
+            noiseFrame++
+            dirty = true
             if (dirty) repaint()
         }
         private val dataListener: () -> Unit = {
@@ -53,12 +76,27 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
         init {
             isOpaque = false
             border = JBUI.Borders.empty(10, 14, 12, 14)
+            val mouseAdapter = object : MouseAdapter() {
+                override fun mouseClicked(e: MouseEvent) {
+                    coffeeBounds?.let { b -> if (b.contains(e.point)) BrowserUtil.browse(DONATE_URL) }
+                }
+                override fun mouseMoved(e: MouseEvent) {
+                    cursor = if (coffeeBounds?.contains(e.point) == true)
+                        Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                    else
+                        Cursor.getDefaultCursor()
+                }
+            }
+            addMouseListener(mouseAdapter)
+            addMouseMotionListener(mouseAdapter)
         }
 
         override fun addNotify() {
             super.addNotify()
             anim = 0f
             dotPhase = 0f
+            logoAngle = 0f
+            noiseFrame = 0
             ticker.restart()
             ClaudeApiService.getInstance().addListener(dataListener)
         }
@@ -75,7 +113,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
         }
 
         private fun computeContentHeight(): Int {
-            val base = UIUtil.getLabelFont()
+            val base = monoFont
             val s = ClaudeSettings.getInstance()
             val accountLabel = s.accountLabel
             val hasData = data.isUnified || data.tokensRemaining >= 0
@@ -83,6 +121,9 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             fun fm(f: Font) = getFontMetrics(f)
 
             var h = 0
+
+            // Animated Claude logo
+            h += LOGO_D + LOGO_GAP
 
             // Title
             val titleIsComposite = data.isUnified &&
@@ -139,9 +180,14 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             }
 
             // Sparkline chart
-            if (ClaudeApiService.getInstance().history.size >= 3) {
-                // gap + separator + gap + chart + gap-after + legend row
-                h += 6 + 6 + s.chartHeight + 8 + fm(base.deriveFont(Font.PLAIN, 9f)).height
+            val allHist = ClaudeApiService.getInstance().history
+            val hist = filterHistByInterval(allHist, s)
+            if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3 && s.showChart) {
+                val fm9h = fm(base.deriveFont(Font.PLAIN, 9f)).height
+                val emojiFm = fm(emojiFont)
+                // gap + separator + gap + chart + gap-after + single legend row (fits coffee button too)
+                val legendRowH = maxOf(fm9h, emojiFm.height + 4)
+                h += 6 + 6 + s.chartHeight + 8 + legendRowH
             }
 
             return h
@@ -158,11 +204,28 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             val fg   = UIUtil.getLabelForeground()
             val dim  = JBColor(Color(0x787878), Color(0xA0A0A0))
             val sep  = JBColor(Color(0xD0D0D0), Color(0x454545))
-            val base = UIUtil.getLabelFont()
+            val base = monoFont
+            val s    = ClaudeSettings.getInstance()
 
-            val accountLabel = ClaudeSettings.getInstance().accountLabel
+            val accountLabel = s.accountLabel
 
             var y = ins.top
+
+            // Animated Claude logo (left) + "Claude Token Monitor" title (right)
+            LogoRenderer.drawClaudeLogo(
+                g2, ins.left + LOGO_D / 2, y + LOGO_D / 2, LOGO_D / 2f,
+                logoAngle, noiseFrame,
+                s.logoBreatheAmp, s.logoBreatheSpeed, s.logoGlitchFreq, s.logoNoiseCount,
+                s.logoParticleCount, s.logoTrailLen, s.logoOrbitSpeed, s.logoMarbleCount
+            )
+            g2.font = monoFont
+            val monoFm = g2.fontMetrics
+            g2.color = JBColor(Color(0x2D2D2D), Color(0xCCCCCC))
+            val pluginTitle = "Claude Token Monitor"
+            val titleTx = ins.left + LOGO_D + 10
+            val titleTy = y + (LOGO_D - monoFm.height) / 2 + monoFm.ascent
+            g2.drawString(pluginTitle, titleTx, titleTy)
+            y += LOGO_D + LOGO_GAP
 
             // Title
             val titleIsComposite = data.isUnified &&
@@ -244,7 +307,6 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             }
 
             val eased = easeOut(anim)
-            val s = ClaudeSettings.getInstance()
 
             when {
                 data.isUnified -> {
@@ -309,13 +371,14 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             }
 
             // Sparkline chart
-            val hist = ClaudeApiService.getInstance().history
-            if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3) {
-                val chartH  = ClaudeSettings.getInstance().chartHeight
+            val allHist = ClaudeApiService.getInstance().history
+            val hist = filterHistByInterval(allHist, s)
+            if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3 && s.showChart) {
+                val chartH  = s.chartHeight
                 val chartX  = ins.left
                 val chartW  = width - ins.left - ins.right
                 val marginL = 20
-                val marginR = 28
+                val marginR = 32
 
                 y += 6
                 g2.color = sep
@@ -326,13 +389,22 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.color = JBColor(Color(0xF2F2F2), Color(0x252525))
                 g2.fillRoundRect(chartX, y, chartW, chartH, 4, 4)
 
+                val chartPlotX = chartX + marginL
+                val chartPlotW = chartW - marginL - marginR
                 val gridStroke = BasicStroke(0.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL,
                     0f, floatArrayOf(3f, 3f), 0f)
                 g2.stroke = gridStroke
+                // Horizontal grid lines
                 g2.color = JBColor(Color(0, 0, 0, 35), Color(255, 255, 255, 40))
                 for (pct in listOf(0.25f, 0.5f, 0.75f)) {
                     val gy = y + chartH - (pct * (chartH - 2)).toInt()
-                    g2.drawLine(chartX + marginL, gy, chartX + chartW - marginR, gy)
+                    g2.drawLine(chartPlotX, gy, chartPlotX + chartPlotW, gy)
+                }
+                // Vertical grid lines
+                g2.color = JBColor(Color(0, 0, 0, 25), Color(255, 255, 255, 30))
+                for (pct in listOf(0.25f, 0.5f, 0.75f)) {
+                    val gx = chartPlotX + (pct * chartPlotW).toInt()
+                    g2.drawLine(gx, y, gx, y + chartH)
                 }
 
                 g2.font = base.deriveFont(Font.PLAIN, 8f)
@@ -343,25 +415,34 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
                 val pts5h = hist.map { it.util5h }
                 val pts7d = hist.map { it.util7d }
+                val ptsR5h = hist.map { it.reset5h }
+                val ptsR7d = hist.map { it.reset7d }
                 val last5h = pts5h.lastOrNull() ?: 0f
                 val last7d = pts7d.lastOrNull() ?: 0f
-                val c5h   = utilizationColor(last5h)
-                val c7d   = Color(0x60A5FA)
-                val endX  = chartX + chartW - marginR + 3
+                val lastR5h = ptsR5h.lastOrNull() ?: 0f
+                val lastR7d = ptsR7d.lastOrNull() ?: 0f
+                val c5h  = s.chartColor5hUsage
+                val c7d  = s.chartColor7dUsage
+                val cR5h = s.chartColor5hLeft
+                val cR7d = s.chartColor7dLeft
+                val endX = chartPlotX + chartPlotW + 3
 
                 g2.font = base.deriveFont(Font.BOLD, 8f)
                 val fm8b = g2.fontMetrics
 
-                drawSparkline(g2, chartX + marginL, y, chartW - marginL - marginR, chartH, pts5h, c5h)
-                val endText5h = if (data.isUnified) "${(last5h * 100).toInt()}%" else data.formatCount(data.tokensRemaining)
-                val endY5h = (y + chartH - last5h.coerceIn(0f, 1f) * (chartH - 2))
-                    .toInt().coerceIn(y + fm8b.ascent, y + chartH - 1)
-                g2.color = c5h
-                g2.drawString(endText5h, endX, endY5h)
+                // Draw sparklines and right-side percentage labels
+                if (s.chartShow5hUsage) {
+                    drawSparkline(g2, chartPlotX, y, chartPlotW, chartH, pts5h, c5h)
+                    val endText5h = if (data.isUnified) "${(last5h * 100).toInt()}%" else data.formatCount(data.tokensRemaining)
+                    val endY5h = (y + chartH - last5h.coerceIn(0f, 1f) * (chartH - 2))
+                        .toInt().coerceIn(y + fm8b.ascent, y + chartH - 1)
+                    g2.color = c5h
+                    g2.drawString(endText5h, endX, endY5h)
+                }
 
-                val has7d = data.isUnified && hist.any { it.util7d > 0f }
+                val has7d  = data.isUnified && hist.any { it.util7d  > 0f } && s.chartShow7dUsage
                 if (has7d) {
-                    drawSparkline(g2, chartX + marginL, y, chartW - marginL - marginR, chartH, pts7d, c7d)
+                    drawSparkline(g2, chartPlotX, y, chartPlotW, chartH, pts7d, c7d)
                     val endText7d = "${(last7d * 100).toInt()}%"
                     val endY7d = (y + chartH - last7d.coerceIn(0f, 1f) * (chartH - 2))
                         .toInt().coerceIn(y + fm8b.ascent, y + chartH - 1)
@@ -369,27 +450,79 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     g2.drawString(endText7d, endX, endY7d)
                 }
 
+                val hasR5h = data.isUnified && hist.any { it.reset5h > 0f } && s.chartShow5hLeft
+                val hasR7d = data.isUnified && hist.any { it.reset7d > 0f } && s.chartShow7dLeft
+                if (hasR5h) {
+                    drawSparkline(g2, chartPlotX, y, chartPlotW, chartH, ptsR5h, cR5h)
+                    val endTextR5h = "${(lastR5h * 100).toInt()}%"
+                    val endYR5h = (y + chartH - lastR5h.coerceIn(0f, 1f) * (chartH - 2))
+                        .toInt().coerceIn(y + fm8b.ascent, y + chartH - 1)
+                    g2.color = cR5h
+                    g2.drawString(endTextR5h, endX, endYR5h)
+                }
+                if (hasR7d) {
+                    drawSparkline(g2, chartPlotX, y, chartPlotW, chartH, ptsR7d, cR7d)
+                    val endTextR7d = "${(lastR7d * 100).toInt()}%"
+                    val endYR7d = (y + chartH - lastR7d.coerceIn(0f, 1f) * (chartH - 2))
+                        .toInt().coerceIn(y + fm8b.ascent, y + chartH - 1)
+                    g2.color = cR7d
+                    g2.drawString(endTextR7d, endX, endYR7d)
+                }
+
                 y += chartH + 8
 
+                // Single legend row: 5h_u, 5h_l, 7d_u, 7d_l + coffee button on right
                 g2.font = base.deriveFont(Font.PLAIN, 9f)
                 val fm9   = g2.fontMetrics
                 val dotSz = 8
-                val dotY  = y + (fm9.height - dotSz) / 2
+
+                val btnText = S.coffeeLink
+                val btnPadX = 8
+                val btnPadY = 3
+                val btnEFm  = g2.getFontMetrics(emojiFont)
+                val btnW    = btnEFm.stringWidth(btnText) + btnPadX * 2
+                val btnH    = btnEFm.height + btnPadY * 2
+                val legendRowH = maxOf(fm9.height, btnH)
+                val dotY  = y + (legendRowH - dotSz) / 2
                 var lx    = chartX
 
-                val name5h = if (data.isUnified) "5h session" else "Tokens"
-                g2.color = c5h
-                g2.fillRoundRect(lx, dotY, dotSz, dotSz, 3, 3)
-                g2.color = dim
-                g2.drawString(name5h, lx + dotSz + 4, y + fm9.ascent)
-                lx += dotSz + 4 + fm9.stringWidth(name5h) + 14
+                if (s.chartShow5hUsage) {
+                    val name5h = if (data.isUnified) "5h_u" else "Tokens"
+                    g2.color = c5h
+                    g2.fillRoundRect(lx, dotY, dotSz, dotSz, 3, 3)
+                    g2.drawString(name5h, lx + dotSz + 3, y + (legendRowH - fm9.height) / 2 + fm9.ascent)
+                    lx += dotSz + 3 + fm9.stringWidth(name5h) + 10
+                }
+
+                if (hasR5h) {
+                    g2.color = cR5h
+                    g2.fillRoundRect(lx, dotY, dotSz, dotSz, 3, 3)
+                    g2.drawString("5h_l", lx + dotSz + 3, y + (legendRowH - fm9.height) / 2 + fm9.ascent)
+                    lx += dotSz + 3 + fm9.stringWidth("5h_l") + 10
+                }
 
                 if (has7d) {
                     g2.color = c7d
                     g2.fillRoundRect(lx, dotY, dotSz, dotSz, 3, 3)
-                    g2.color = dim
-                    g2.drawString("7d weekly", lx + dotSz + 4, y + fm9.ascent)
+                    g2.drawString("7d_u", lx + dotSz + 3, y + (legendRowH - fm9.height) / 2 + fm9.ascent)
+                    lx += dotSz + 3 + fm9.stringWidth("7d_u") + 10
                 }
+
+                if (hasR7d) {
+                    g2.color = cR7d
+                    g2.fillRoundRect(lx, dotY, dotSz, dotSz, 3, 3)
+                    g2.drawString("7d_l", lx + dotSz + 3, y + (legendRowH - fm9.height) / 2 + fm9.ascent)
+                }
+
+                // Donate button — right side of legend row, vertically centered
+                val btnX    = chartX + chartW - btnW
+                val btnYTop = y + (legendRowH - btnH) / 2
+                g2.color = JBColor(Color(0xFEF3C7), Color(0x2D1F00))
+                g2.fillRoundRect(btnX, btnYTop, btnW, btnH, 6, 6)
+                g2.font  = emojiFont
+                g2.color = JBColor(Color(0xD97706), Color(0xF59E0B))
+                g2.drawString(btnText, btnX + btnPadX, btnYTop + btnPadY + btnEFm.ascent)
+                coffeeBounds = Rectangle(btnX, btnYTop, btnW, btnH)
             }
 
             g2.dispose()
@@ -551,6 +684,16 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g.drawString(label, cx + (d - fm.stringWidth(label)) / 2, cy + d / 2 + fm.ascent + 2)
         }
 
+        private fun filterHistByInterval(hist: List<HistoryPoint>, s: ClaudeSettings): List<HistoryPoint> {
+            val cutoffMs = when (s.chartTimeInterval) {
+                ChartTimeInterval.SESSION -> 0L
+                ChartTimeInterval.MIN10   -> System.currentTimeMillis() - 10 * 60 * 1000L
+                ChartTimeInterval.HOUR1   -> System.currentTimeMillis() - 60 * 60 * 1000L
+                ChartTimeInterval.HOUR5   -> System.currentTimeMillis() - 5 * 60 * 60 * 1000L
+            }
+            return if (cutoffMs == 0L) hist else hist.filter { it.timestamp >= cutoffMs }
+        }
+
         private fun drawSparkline(g2: Graphics2D, x: Int, y: Int, w: Int, h: Int, points: List<Float>, color: Color) {
             if (points.size < 2) return
             g2.stroke = BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
@@ -622,7 +765,8 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             return when {
                 days  > 0  -> "${days}:${remH.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}"
                 hours > 0  -> "${hours}:${minutes.toString().padStart(2, '0')}"
-                else       -> "${minutes}m"
+                diff  < 60 -> ":${diff.toString().padStart(2, '0')}"
+                else       -> "0:${minutes.toString().padStart(2, '0')}"
             }
         }
     }

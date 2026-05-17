@@ -19,7 +19,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-data class HistoryPoint(val timestamp: Long, val util5h: Float, val util7d: Float)
+data class HistoryPoint(val timestamp: Long, val util5h: Float, val util7d: Float, val reset5h: Float = 0f, val reset7d: Float = 0f)
 
 @Service(Service.Level.APP)
 class ClaudeApiService : Disposable {
@@ -241,19 +241,26 @@ class ClaudeApiService : Disposable {
         if (data.error != null) return
         val u5h: Float
         val u7d: Float
+        val r5h: Float
+        val r7d: Float
+        val nowSec = System.currentTimeMillis() / 1000L
         when {
             data.isUnified -> {
                 u5h = data.unified5hUtilization.toFloat().coerceIn(0f, 1f)
                 u7d = data.unified7dUtilization.toFloat().coerceIn(0f, 1f)
+                r5h = if (data.unified5hReset > 0) ((data.unified5hReset - nowSec) / 18000f).coerceIn(0f, 1f) else 0f
+                r7d = if (data.unified7dReset > 0) ((data.unified7dReset - nowSec) / 604800f).coerceIn(0f, 1f) else 0f
             }
             data.tokensRemaining >= 0 && data.tokensLimit > 0 -> {
                 u5h = (1f - data.tokensRemaining.toFloat() / data.tokensLimit).coerceIn(0f, 1f)
                 u7d = 0f
+                r5h = 0f
+                r7d = 0f
             }
             else -> return
         }
         synchronized(_history) {
-            _history.addLast(HistoryPoint(System.currentTimeMillis(), u5h, u7d))
+            _history.addLast(HistoryPoint(System.currentTimeMillis(), u5h, u7d, r5h, r7d))
             while (_history.size > 30) _history.removeFirst()
         }
         saveHistory()
@@ -266,11 +273,13 @@ class ClaudeApiService : Disposable {
             _history.clear()
             raw.split("|").forEach { part ->
                 val tokens = part.split(",")
-                if (tokens.size == 3) {
+                if (tokens.size >= 3) {
                     val ts  = tokens[0].toLongOrNull() ?: return@forEach
                     val u5h = tokens[1].toFloatOrNull() ?: return@forEach
                     val u7d = tokens[2].toFloatOrNull() ?: return@forEach
-                    _history.addLast(HistoryPoint(ts, u5h, u7d))
+                    val r5h = tokens.getOrNull(3)?.toFloatOrNull() ?: 0f
+                    val r7d = tokens.getOrNull(4)?.toFloatOrNull() ?: 0f
+                    _history.addLast(HistoryPoint(ts, u5h, u7d, r5h, r7d))
                 }
             }
             while (_history.size > 30) _history.removeFirst()
@@ -279,7 +288,7 @@ class ClaudeApiService : Disposable {
 
     private fun saveHistory() {
         val encoded = synchronized(_history) {
-            _history.joinToString("|") { "${it.timestamp},${it.util5h},${it.util7d}" }
+            _history.joinToString("|") { "${it.timestamp},${it.util5h},${it.util7d},${it.reset5h},${it.reset7d}" }
         }
         ClaudeSettings.getInstance().historyData = encoded
     }

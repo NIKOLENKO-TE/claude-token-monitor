@@ -16,6 +16,16 @@ enum class StatusTextFormat {
     }
 }
 
+enum class ChartTimeInterval {
+    SESSION, MIN10, HOUR1, HOUR5;
+    override fun toString(): String = when (this) {
+        SESSION -> S.chartIntervalSession
+        MIN10   -> S.chartInterval10min
+        HOUR1   -> S.chartInterval1h
+        HOUR5   -> S.chartInterval5h
+    }
+}
+
 @State(name = "ClaudeSettings", storages = [Storage("claude-token-monitor.xml")])
 @Service(Service.Level.APP)
 class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
@@ -55,6 +65,26 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var showPercentSign: Boolean = true,
         var badgeTransparent: Boolean = false,
         var elementSpacing: Int = 6,
+        var logoRotSpeed: Float = 0.06f,
+        var logoBreatheAmp: Float = 0.26f,
+        var logoBreatheSpeed: Float = 1.15f,
+        var logoGlitchFreq: Float = 0.12f,
+        var logoNoiseCount: Int = 14,
+        var logoParticleCount: Int = 5,
+        var logoTrailLen: Int = 5,
+        var logoOrbitSpeed: Float = 2.6f,
+        var logoMarbleCount: Int = 3,
+        var popupHideDelayMs: Int = 3000,
+        var chartTimeInterval: String = ChartTimeInterval.SESSION.name,
+        var showChart: Boolean = true,
+        var chartShow5hUsage: Boolean = true,
+        var chartShow5hLeft: Boolean = true,
+        var chartShow7dUsage: Boolean = true,
+        var chartShow7dLeft: Boolean = true,
+        var chartColor5hUsage: Int = 0x22C55E,
+        var chartColor5hLeft: Int = 0xA78BFA,
+        var chartColor7dUsage: Int = 0x60A5FA,
+        var chartColor7dLeft: Int = 0xFB923C,
     )
 
     private var myState = State()
@@ -194,6 +224,86 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var elementSpacing: Int
         get() = myState.elementSpacing.coerceIn(0, 20)
         set(value) { myState.elementSpacing = value.coerceIn(0, 20) }
+
+    var logoRotSpeed: Float
+        get() = myState.logoRotSpeed.coerceIn(0.01f, 0.30f)
+        set(value) { myState.logoRotSpeed = value.coerceIn(0.01f, 0.30f) }
+
+    var logoBreatheAmp: Float
+        get() = myState.logoBreatheAmp.coerceIn(0.00f, 0.50f)
+        set(value) { myState.logoBreatheAmp = value.coerceIn(0.00f, 0.50f) }
+
+    var logoBreatheSpeed: Float
+        get() = myState.logoBreatheSpeed.coerceIn(0.10f, 3.00f)
+        set(value) { myState.logoBreatheSpeed = value.coerceIn(0.10f, 3.00f) }
+
+    var logoGlitchFreq: Float
+        get() = myState.logoGlitchFreq.coerceIn(0.00f, 1.00f)
+        set(value) { myState.logoGlitchFreq = value.coerceIn(0.00f, 1.00f) }
+
+    var logoNoiseCount: Int
+        get() = myState.logoNoiseCount.coerceIn(0, 50)
+        set(value) { myState.logoNoiseCount = value.coerceIn(0, 50) }
+
+    var logoParticleCount: Int
+        get() = myState.logoParticleCount.coerceIn(0, 20)
+        set(value) { myState.logoParticleCount = value.coerceIn(0, 20) }
+
+    var logoTrailLen: Int
+        get() = myState.logoTrailLen.coerceIn(0, 20)
+        set(value) { myState.logoTrailLen = value.coerceIn(0, 20) }
+
+    var logoOrbitSpeed: Float
+        get() = myState.logoOrbitSpeed.coerceIn(0.50f, 10.00f)
+        set(value) { myState.logoOrbitSpeed = value.coerceIn(0.50f, 10.00f) }
+
+    var logoMarbleCount: Int
+        get() = myState.logoMarbleCount.coerceIn(0, 10)
+        set(value) { myState.logoMarbleCount = value.coerceIn(0, 10) }
+
+    var popupHideDelayMs: Int
+        get() = myState.popupHideDelayMs.coerceIn(500, 30000)
+        set(value) { myState.popupHideDelayMs = value.coerceIn(500, 30000) }
+
+    var chartTimeInterval: ChartTimeInterval
+        get() = ChartTimeInterval.entries.find { it.name == myState.chartTimeInterval } ?: ChartTimeInterval.SESSION
+        set(value) { myState.chartTimeInterval = value.name }
+
+    var showChart: Boolean
+        get() = myState.showChart
+        set(value) { myState.showChart = value }
+
+    var chartShow5hUsage: Boolean
+        get() = myState.chartShow5hUsage
+        set(value) { myState.chartShow5hUsage = value }
+
+    var chartShow5hLeft: Boolean
+        get() = myState.chartShow5hLeft
+        set(value) { myState.chartShow5hLeft = value }
+
+    var chartShow7dUsage: Boolean
+        get() = myState.chartShow7dUsage
+        set(value) { myState.chartShow7dUsage = value }
+
+    var chartShow7dLeft: Boolean
+        get() = myState.chartShow7dLeft
+        set(value) { myState.chartShow7dLeft = value }
+
+    var chartColor5hUsage: Color
+        get() = Color(myState.chartColor5hUsage)
+        set(value) { myState.chartColor5hUsage = value.rgb and 0xFFFFFF }
+
+    var chartColor5hLeft: Color
+        get() = Color(myState.chartColor5hLeft)
+        set(value) { myState.chartColor5hLeft = value.rgb and 0xFFFFFF }
+
+    var chartColor7dUsage: Color
+        get() = Color(myState.chartColor7dUsage)
+        set(value) { myState.chartColor7dUsage = value.rgb and 0xFFFFFF }
+
+    var chartColor7dLeft: Color
+        get() = Color(myState.chartColor7dLeft)
+        set(value) { myState.chartColor7dLeft = value.rgb and 0xFFFFFF }
 
     override fun getState(): State = myState
     override fun loadState(state: State) {

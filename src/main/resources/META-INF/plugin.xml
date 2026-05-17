@@ -53,6 +53,41 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>1.0.128</h3>
+        <ul>
+          <li><b>Chart master toggle</b> — a single switch in Appearance → Chart hides the
+              entire sparkline chart from the popup when you don't need it.</li>
+          <li><b>Per-series visibility toggles</b> — four individual switches let you show or
+              hide each chart line independently: 5h usage (5h_u), 5h time left (5h_l),
+              7d usage (7d_u), and 7d time left (7d_l).</li>
+          <li><b>Per-series color pickers</b> — each of the four chart lines now has its own
+              color picker, so you can assign any color to any series.</li>
+          <li><b>Chart settings regrouped</b> — sparkline height and time-interval controls
+              moved from Size into the new dedicated Chart sub-section, keeping all chart
+              settings in one place.</li>
+        </ul>
+        <h3>1.0.125</h3>
+        <ul>
+          <li><b>Chart time interval</b> — new <i>Chart interval</i> combo in Appearance → Size
+              lets you filter the sparkline to the last 10 min, 1 h, 5 h, or the full session.</li>
+          <li><b>Vertical grid lines</b> — the sparkline chart now shows subtle dashed vertical
+              lines at 25 %, 50 %, and 75 % of the time axis, matching the existing horizontal
+              grid lines.</li>
+          <li><b>4-line legend in one row</b> — the chart legend is condensed to a single row:
+              <code>5h_u</code> (5h usage), <code>5h_l</code> (5h time left),
+              <code>7d_u</code> (7d usage), <code>7d_l</code> (7d time left).
+              Only lines with data are shown.</li>
+          <li><b>Percentages for remaining-time lines</b> — the right-side value column now shows
+              current % for all four series, including the purple 5h-left and orange 7d-left
+              lines that previously had no label.</li>
+          <li><b>Bigger ☕ button</b> — the <i>Buy me a coffee</i> button in the popup is now
+              1.5× larger for easier clicking.</li>
+          <li><b>Logo animation tuning</b> — new <i>Logo Animation</i> settings section with
+              individual spinners for rotation speed, breathe, glitch, orbit, particles, marbles,
+              and a live animated preview.</li>
+          <li><b>Settings fix</b> — resolved a layout issue that could cause the settings panel
+              to appear empty after the logo animation section was added.</li>
+        </ul>
         <h3>1.0.107</h3>
         <ul>
           <li><b>Configurable element spacing</b> — a new <i>Element spacing</i> spinner
