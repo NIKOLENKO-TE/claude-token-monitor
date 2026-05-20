@@ -64,10 +64,12 @@ class WidgetPreviewPanel : JPanel() {
 
     init {
         isOpaque = true
-        val h = previewHeight(ClaudeSettings.getInstance())
-        preferredSize = Dimension(300, h)
-        minimumSize   = Dimension(80, h)
-        maximumSize   = Dimension(Int.MAX_VALUE, h)
+        val s = ClaudeSettings.getInstance()
+        val h = previewHeight(s)
+        val w = ClaudePopupContent.POPUP_NATURAL_W
+        preferredSize = Dimension(w, h)
+        minimumSize   = Dimension(w, h)
+        maximumSize   = Dimension(w, h)
     }
 
     fun refresh() { repaint() }

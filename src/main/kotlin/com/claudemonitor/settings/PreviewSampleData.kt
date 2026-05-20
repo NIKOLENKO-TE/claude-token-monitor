@@ -102,7 +102,7 @@ object PreviewSampleData {
                 unified5hUtilization = r.nextDouble(0.08, 0.96),
                 unified7dUtilization = r.nextDouble(0.15, 0.99),
                 unified5hReset = nowSec + r.nextLong(600, 6 * 3600),
-                unified7dReset = nowSec + r.nextLong(3600, 8 * 24 * 3600),
+                unified7dReset = nowSec + r.nextLong(3600, 7 * 24 * 3600),
                 connectionType = "Claude.ai Pro",
                 modelId = "claude-sonnet-4",
             )

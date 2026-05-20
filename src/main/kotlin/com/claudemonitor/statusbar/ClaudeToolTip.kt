@@ -14,6 +14,7 @@ import com.intellij.ui.JBColor
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.*
+import java.awt.font.TextLayout
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.time.Instant
@@ -125,6 +126,10 @@ internal class ClaudePopupContent(
             private const val LOGO_D               = 32
             private const val LOGO_GAP             = 8
             private const val DONATE_URL           = "https://buymeacoffee.com/nikolenkote"
+            private const val WINDOW_5H_SEC          = 5L * 3600
+            private const val WINDOW_7D_SEC          = 7L * 24 * 3600
+            /** Gap between % and countdown inside time-left rings (px). */
+            private const val RING_PCT_COUNTDOWN_GAP = 0f
 
             private val monoFont: Font by lazy {
                 val available = GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
@@ -423,18 +428,19 @@ internal class ClaudePopupContent(
                     if (s.barsAsRings) {
                         val r5h = WidgetRenderer.ring5hFill(data)
                         val r7d = WidgetRenderer.ring7dFill(data)
-                        val cd5h = if (data.unified5hReset > 0) formatCountdown(data.unified5hReset) else ""
-                        val cd7d = if (data.unified7dReset > 0) formatCountdown(data.unified7dReset) else ""
+                        val cd5h = if (data.unified5hReset > 0) formatCountdown5h(data.unified5hReset) else ""
+                        val cd7d = if (data.unified7dReset > 0) formatCountdown7d(data.unified7dReset) else ""
+                        // Labels match bars layout: session + weekly bars, 5h/7d time on the sides.
                         y = drawFourRingRow(g2, base, ins.left, y, eased, fg, dim,
-                            r5h, utilizationColor(u5h), S.ring5hShort, cd5h,
-                            u5h, utilizationColor(u5h), S.session5h,
-                            r7d, utilizationColor(u7d), S.ring7dShort,
-                            u7d, utilizationColor(u7d), S.weekly7d, cd7d)
+                            r5h, r5h, utilizationColor(1f - r5h), S.ring5hShort, cd5h,
+                            u5h, u5h, utilizationColor(u5h), S.session5h, "",
+                            u7d, u7d, utilizationColor(u7d), S.weekly7d, "",
+                            r7d, r7d, utilizationColor(1f - r7d), S.bar7dLabel, cd7d)
                     } else {
                         val r5h = WidgetRenderer.ring5hFill(data)
                         val r7d = WidgetRenderer.ring7dFill(data)
-                        val cd5h = if (data.unified5hReset > 0) formatCountdown(data.unified5hReset) else ""
-                        val cd7d = if (data.unified7dReset > 0) formatCountdown(data.unified7dReset) else ""
+                        val cd5h = if (data.unified5hReset > 0) formatCountdown5h(data.unified5hReset) else ""
+                        val cd7d = if (data.unified7dReset > 0) formatCountdown7d(data.unified7dReset) else ""
                         val barsLeft  = ins.left + RING_SIDE_W
                         val barsRight = width - ins.right - RING_SIDE_W
                         val barsStartY = y
@@ -442,8 +448,8 @@ internal class ClaudePopupContent(
                         y += 10
                         y = drawSection(g2, base, barsLeft, barsRight, y, S.weekly7d, u7d, "", eased, fg, dim)
                         val ringCy = (barsStartY + y) / 2
-                        drawSideRing(g2, ins.left, ringCy, (r5h * eased).coerceIn(0f, 1f), utilizationColor(u5h), S.bar5hLabel, base, cd5h)
-                        drawSideRing(g2, width - ins.right - POPUP_RING_SIDE_D, ringCy, (r7d * eased).coerceIn(0f, 1f), utilizationColor(u7d), S.bar7dLabel, base, cd7d)
+                        drawSideRing(g2, ins.left, ringCy, (r5h * eased).coerceIn(0f, 1f), r5h, utilizationColor(1f - r5h), S.ring5hShort, base, cd5h)
+                        drawSideRing(g2, width - ins.right - POPUP_RING_SIDE_D, ringCy, (r7d * eased).coerceIn(0f, 1f), r7d, utilizationColor(1f - r7d), S.bar7dLabel, base, cd7d)
                     }
                 }
                 data.tokensRemaining >= 0 -> {
@@ -451,8 +457,8 @@ internal class ClaudePopupContent(
                     val fReq = if (data.requestsLimit > 0) (data.requestsRemaining.toFloat() / data.requestsLimit).coerceIn(0f, 1f) else 0f
                     if (s.barsAsRings) {
                         y = drawRingRow(g2, base, ins.left, y, eased, fg, dim,
-                            fTok, utilizationColor(fTok), S.tokens, "",
-                            fReq, utilizationColor(fReq), S.requests, "")
+                            fTok, fTok, utilizationColor(fTok), S.tokens, "",
+                            fReq, fReq, utilizationColor(fReq), S.requests, "")
                     } else {
                         val barsLeft  = ins.left + RING_SIDE_W
                         val barsRight = width - ins.right - RING_SIDE_W
@@ -465,8 +471,8 @@ internal class ClaudePopupContent(
                             "${data.formatCount(data.requestsRemaining)} / ${data.formatCount(data.requestsLimit)}",
                             eased, fg, dim)
                         val ringCy = (barsStartY + y) / 2
-                        drawSideRing(g2, ins.left, ringCy, (fTok * eased).coerceIn(0f, 1f), utilizationColor(fTok), S.tokShort, base, "")
-                        drawSideRing(g2, width - ins.right - POPUP_RING_SIDE_D, ringCy, (fReq * eased).coerceIn(0f, 1f), utilizationColor(fReq), S.reqShort, base, "")
+                        drawSideRing(g2, ins.left, ringCy, (fTok * eased).coerceIn(0f, 1f), fTok, utilizationColor(fTok), S.tokShort, base, "")
+                        drawSideRing(g2, width - ins.right - POPUP_RING_SIDE_D, ringCy, (fReq * eased).coerceIn(0f, 1f), fReq, utilizationColor(fReq), S.reqShort, base, "")
                     }
                 }
                 else -> {
@@ -708,8 +714,8 @@ internal class ClaudePopupContent(
         private fun drawRingRow(
             g2: Graphics2D, base: Font, insLeft: Int,
             startY: Int, eased: Float, fg: Color, dim: Color,
-            fill1: Float, color1: Color, label1: String, countdown1: String,
-            fill2: Float, color2: Color, label2: String, countdown2: String
+            arc1: Float, pct1: Float, color1: Color, label1: String, countdown1: String,
+            arc2: Float, pct2: Float, color2: Color, label2: String, countdown2: String
         ): Int {
             val d = POPUP_RING_D
             val gap = 20
@@ -720,36 +726,11 @@ internal class ClaudePopupContent(
             val cx2 = x2 + d / 2
             val cy = startY + d / 2
 
-            WidgetRenderer.drawRing(g2, x1, cy, d, RING_STROKE, (fill1 * eased).coerceIn(0f, 1f), color1)
-            WidgetRenderer.drawRing(g2, x2, cy, d, RING_STROKE, (fill2 * eased).coerceIn(0f, 1f), color2)
+            WidgetRenderer.drawRing(g2, x1, cy, d, RING_STROKE, (arc1 * eased).coerceIn(0f, 1f), color1)
+            WidgetRenderer.drawRing(g2, x2, cy, d, RING_STROKE, (arc2 * eased).coerceIn(0f, 1f), color2)
 
-            // Percentage inside rings
-            g2.font = base.deriveFont(Font.BOLD, 13f)
-            val pctFm = g2.fontMetrics
-            val pct1 = "${(fill1 * 100).toInt()}%"
-            val pct2 = "${(fill2 * 100).toInt()}%"
-            val hasCountdown = (countdown1.isNotBlank() && countdown1 != S.soon) ||
-                               (countdown2.isNotBlank() && countdown2 != S.soon)
-            val pctY = if (hasCountdown) cy - pctFm.height / 2 + pctFm.ascent
-                       else             cy + pctFm.ascent / 2
-
-            g2.color = color1
-            g2.drawString(pct1, cx1 - pctFm.stringWidth(pct1) / 2, pctY)
-            g2.color = color2
-            g2.drawString(pct2, cx2 - pctFm.stringWidth(pct2) / 2, pctY)
-
-            // Countdown inside ring (small, below percentage)
-            if (hasCountdown) {
-                g2.font = base.deriveFont(Font.PLAIN, 8f)
-                val cdFm = g2.fontMetrics
-                g2.color = dim
-                fun drawCd(cx: Int, cd: String) {
-                    if (cd.isBlank() || cd == S.soon) return
-                    g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
-                }
-                drawCd(cx1, countdown1)
-                drawCd(cx2, countdown2)
-            }
+            drawRingCenter(g2, cx1, cy, pct1, countdown1, color1, base, dim, 13f, 8f)
+            drawRingCenter(g2, cx2, cy, pct2, countdown2, color2, base, dim, 13f, 8f)
 
             // Labels below rings
             g2.font = base.deriveFont(Font.BOLD, 10f)
@@ -765,10 +746,10 @@ internal class ClaudePopupContent(
         private fun drawFourRingRow(
             g2: Graphics2D, base: Font, insLeft: Int,
             startY: Int, eased: Float, fg: Color, dim: Color,
-            fill1: Float, color1: Color, label1: String, countdown1: String,
-            fill2: Float, color2: Color, label2: String,
-            fill3: Float, color3: Color, label3: String,
-            fill4: Float, color4: Color, label4: String, countdown4: String
+            arc1: Float, pct1: Float, color1: Color, label1: String, countdown1: String,
+            arc2: Float, pct2: Float, color2: Color, label2: String, countdown2: String,
+            arc3: Float, pct3: Float, color3: Color, label3: String, countdown3: String,
+            arc4: Float, pct4: Float, color4: Color, label4: String, countdown4: String
         ): Int {
             val d = POPUP_RING_4_D
             val gap = 10
@@ -783,36 +764,17 @@ internal class ClaudePopupContent(
             val cxs = IntArray(4) { i -> xs[i] + d / 2 }
             val cy = startY + d / 2
 
-            val fills = floatArrayOf(fill1, fill2, fill3, fill4)
+            val arcs = floatArrayOf(arc1, arc2, arc3, arc4)
+            val pcts = floatArrayOf(pct1, pct2, pct3, pct4)
             val colors = arrayOf(color1, color2, color3, color4)
+            val countdowns = arrayOf(countdown1, countdown2, countdown3, countdown4)
 
-            fills.forEachIndexed { i, fill ->
-                WidgetRenderer.drawRing(g2, xs[i], cy, d, RING_4_STROKE, (fill * eased).coerceIn(0f, 1f), colors[i])
+            arcs.forEachIndexed { i, arc ->
+                WidgetRenderer.drawRing(g2, xs[i], cy, d, RING_4_STROKE, (arc * eased).coerceIn(0f, 1f), colors[i])
             }
 
-            g2.font = base.deriveFont(Font.BOLD, 11f)
-            val pctFm = g2.fontMetrics
-            val hasCountdown = (countdown1.isNotBlank() && countdown1 != S.soon) ||
-                               (countdown4.isNotBlank() && countdown4 != S.soon)
-            val pctY = if (hasCountdown) cy - pctFm.height / 2 + pctFm.ascent
-                       else             cy + pctFm.ascent / 2
-
-            fills.forEachIndexed { i, fill ->
-                val pct = "${(fill * 100).toInt()}%"
-                g2.color = colors[i]
-                g2.drawString(pct, cxs[i] - pctFm.stringWidth(pct) / 2, pctY)
-            }
-
-            if (hasCountdown) {
-                g2.font = base.deriveFont(Font.PLAIN, 7f)
-                val cdFm = g2.fontMetrics
-                g2.color = dim
-                fun drawCd(cx: Int, cd: String) {
-                    if (cd.isBlank() || cd == S.soon) return
-                    g2.drawString(cd, cx - cdFm.stringWidth(cd) / 2, pctY + cdFm.height)
-                }
-                drawCd(cxs[0], countdown1)
-                drawCd(cxs[3], countdown4)
+            pcts.forEachIndexed { i, pct ->
+                drawRingCenter(g2, cxs[i], cy, pct, countdowns[i], colors[i], base, dim, 11f, 6.5f)
             }
 
             val labels = arrayOf(label1, label2, label3, label4)
@@ -827,9 +789,35 @@ internal class ClaudePopupContent(
             return labelY + lbFm.descent + 6
         }
 
+        /**
+         * Percent anchored at the ring center (identical Y for all four rings).
+         * Countdown is drawn below the percent glyph box without shifting the percent up.
+         */
+        private fun drawRingCenter(
+            g2: Graphics2D, cx: Int, cy: Int, pctFill: Float, countdown: String,
+            color: Color, base: Font, dim: Color, pctSize: Float, cdSize: Float
+        ) {
+            g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            val frc = g2.fontRenderContext
+            val pctStr = "${(pctFill * 100).toInt()}%"
+            val pctLayout = TextLayout(pctStr, base.deriveFont(Font.BOLD, pctSize), frc)
+            val pctX = cx - pctLayout.advance / 2f
+            val pctY = cy + (pctLayout.ascent - pctLayout.descent) / 2f
+            g2.color = color
+            pctLayout.draw(g2, pctX, pctY)
+
+            if (countdown.isNotBlank()) {
+                val cdLayout = TextLayout(countdown, monoFont.deriveFont(Font.PLAIN, cdSize), frc)
+                val cdX = cx - cdLayout.advance / 2f
+                val cdY = pctY + pctLayout.descent + RING_PCT_COUNTDOWN_GAP + cdLayout.ascent
+                g2.color = dim
+                cdLayout.draw(g2, cdX, cdY)
+            }
+        }
+
         private fun drawSideRing(
             g: Graphics2D, cx: Int, cy: Int,
-            fill: Float, color: Color,
+            arcFill: Float, pctFill: Float, color: Color,
             label: String, font: Font, countdown: String = ""
         ) {
             val d = POPUP_RING_SIDE_D
@@ -840,19 +828,14 @@ internal class ClaudePopupContent(
             g.stroke = BasicStroke(POPUP_SIDE_RING_STROKE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
             g.color = Color(128, 128, 128, 55)
             g.drawOval(rx, ry, od, od)
-            if (fill > 0.005f) {
+            if (arcFill > 0.005f) {
                 g.color = color
-                g.drawArc(rx, ry, od, od, 90, -(fill * 360).toInt())
+                g.drawArc(rx, ry, od, od, 90, -(arcFill * 360).toInt())
             }
 
             val ringCx = cx + d / 2
-            if (countdown.isNotBlank() && countdown != S.soon) {
-                val cf = font.deriveFont(Font.BOLD, 8f)
-                val cfm = g.getFontMetrics(cf)
-                g.font = cf
-                g.color = previewThemeColor(settingsPreviewLight, Color(0x333333), Color(0xDDDDDD))
-                g.drawString(countdown, ringCx - cfm.stringWidth(countdown) / 2, cy + cfm.ascent / 2)
-            }
+            val dim = previewThemeColor(settingsPreviewLight, Color(0x666666), Color(0x999999))
+            drawRingCenter(g, ringCx, cy, pctFill, countdown, color, font, dim, 9f, 7f)
 
             val labelFont = font.deriveFont(Font.BOLD, 9f)
             val fm = g.getFontMetrics(labelFont)
@@ -932,18 +915,23 @@ internal class ClaudePopupContent(
             return WidgetRenderer.utilizationColor(u, s.colorLow, s.colorMid, s.colorHigh)
         }
 
-        private fun formatCountdown(epochSeconds: Long): String {
-            val diff = epochSeconds - Instant.now().epochSecond
+        private fun formatCountdown5h(epochSeconds: Long) = formatCountdownWindow(epochSeconds, WINDOW_5H_SEC)
+        private fun formatCountdown7d(epochSeconds: Long) = formatCountdownWindow(epochSeconds, WINDOW_7D_SEC)
+
+        /** Countdown capped to the limit window (5h or 7d) so display never exceeds e.g. 7:00:00. */
+        private fun formatCountdownWindow(epochSeconds: Long, windowSec: Long): String {
+            val diff = (epochSeconds - Instant.now().epochSecond).coerceIn(0L, windowSec)
             if (diff <= 0) return S.soon
-            val hours   = diff / 3600
-            val minutes = (diff % 3600) / 60
-            val days    = hours / 24
-            val remH    = hours % 24
-            return when {
-                days  > 0  -> "${days}:${remH.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}"
-                hours > 0  -> "${hours}:${minutes.toString().padStart(2, '0')}"
-                diff  < 60 -> ":${diff.toString().padStart(2, '0')}"
-                else       -> "0:${minutes.toString().padStart(2, '0')}"
+            return if (windowSec >= WINDOW_7D_SEC) {
+                val days = diff / 86400
+                val remH = (diff % 86400) / 3600
+                val remM = ((diff % 86400) % 3600) / 60
+                "${days}:${remH.toString().padStart(2, '0')}:${remM.toString().padStart(2, '0')}"
+            } else {
+                val hours = diff / 3600
+                val minutes = (diff % 3600) / 60
+                val seconds = diff % 60
+                "${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
             }
         }
     }

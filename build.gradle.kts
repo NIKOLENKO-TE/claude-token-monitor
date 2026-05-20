@@ -58,18 +58,30 @@ intellijPlatform {
         name = "Claude Token Monitor"
         version = project.version.toString()
         changeNotes = """
+            <h3>1.0.139</h3>
+            <ul>
+              <li><b>Popup ring labels</b> — labels stay consistent when switching <i>Bars as rings</i>:
+                  left time ring is always <i>5h left</i>; weekly usage is <i>7d Weekly</i>; weekly time-left
+                  is <i>7d</i> (no more swapped captions between bar and four-ring layouts).</li>
+              <li><b>Time-left rings</b> — percent centered like session/usage rings; countdown directly
+                  under the percent; 7d timer capped at 7:00:00.</li>
+              <li><b>Settings preview</b> — default scale 150 %; rounded Live / Example badge with larger text;
+                  <i>Show %</i> disabled for <i>Tokens</i> and <i>Reset time</i> status text formats.</li>
+            </ul>
             <h3>1.0.136</h3>
             <ul>
-              <li><b>Example preview when offline</b> — if the API returns an error (expired subscription,
-                  invalid token, no key), Popup Preview and Widget Preview in settings still show how the
-                  plugin looks with active usage—sample rings, bars, and chart data. A blue <i>Example</i>
-                  badge marks the preview; the status bar continues to show the real error state.</li>
-              <li><b>Appearance settings layout</b> — Chart controls use tighter spacing; Colors and Size
-                  now sit directly under Chart. Overlays: <i>Show %</i> and <i>Transparent badge</i> on
-                  their own row; Options rows consolidated (language, alerts, popup delay).</li>
-              <li><b>Popup preview in settings</b> — fixed popup width; scale 100 %, 150 %, or 200 %.</li>
-              <li><b>Show chart toggle</b> — live hover popup updates immediately; Apply closes stale popups.</li>
-              <li><b>Circular error badge</b> — short status text (<code>!</code>) keeps a round pill background.</li>
+              <li><b>Settings previews</b> — Popup and Widget previews in settings use the same width; widget
+                  elements align to the right inside the slot. Scale 100 %, 150 %, or 200 %; soft halo around
+                  preview cards; Live / Example toggle with instant random example data.</li>
+              <li><b>Example mode</b> — click <i>Example</i> or <i>Random example</i> for demo usage and chart
+                  history when the API is unavailable; blue <i>Example</i> badge on the preview title row.</li>
+              <li><b>Options layout</b> — two left-aligned rows: account label, refresh, language; alert
+                  thresholds and popup hide delay.</li>
+              <li><b>Logo Animation (Tuning)</b> — moved under Size; nine presets in a 3×3 grid with
+                  dropdowns; centered reset button. Chart, Colors, and Size grouped in one column.</li>
+              <li><b>Stability</b> — reset to defaults no longer freezes the IDE; Live / Example switching
+                  keeps popup animation and preview data in sync.</li>
+              <li><b>Account label</b> — optional name in the status bar tooltip (up to 200 characters).</li>
             </ul>
         """.trimIndent()
 

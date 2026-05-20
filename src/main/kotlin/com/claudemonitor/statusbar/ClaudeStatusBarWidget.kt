@@ -140,6 +140,7 @@ object WidgetRenderer {
         else -> 0f
     }
 
+    /** OAuth 7d ring arc: time until [unified7dReset] (full ring = 7 days left). Falls back to usage only without reset epoch. */
     fun ring7dFill(data: TokenUsageData): Float = when {
         data.error != null -> 0f
         data.isUnified -> {

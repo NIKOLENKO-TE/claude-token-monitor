@@ -28,6 +28,37 @@ import javax.swing.*
 import javax.swing.text.AttributeSet
 import javax.swing.text.PlainDocument
 
+private const val DEFAULT_PREVIEW_SCALE_PERCENT = 150
+
+/** Live / Example badge next to popup preview title — rounded blue pill. */
+private class PreviewDataChipLabel(text: String) : JLabel(text) {
+    companion object {
+        private val BADGE_BG = Color(0x3B, 0x82, 0xF6)
+        private const val BADGE_RADIUS = 8f
+        private const val BADGE_FONT_PT = 11f
+    }
+
+    init {
+        font = font.deriveFont(Font.BOLD, BADGE_FONT_PT)
+        foreground = Color.WHITE
+        isOpaque = false
+        border = JBUI.Borders.empty(3, 8, 3, 8)
+    }
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g2.color = BADGE_BG
+        g2.fill(RoundRectangle2D.Float(0f, 0f, width.toFloat(), height.toFloat(), BADGE_RADIUS, BADGE_RADIUS))
+        g2.color = foreground
+        val fm = g2.fontMetrics
+        val x = (width - fm.stringWidth(text)) / 2
+        val y = (height - fm.height) / 2 + fm.ascent
+        g2.drawString(text, x, y)
+        g2.dispose()
+    }
+}
+
 private class LengthLimitDocument(private val maxLen: Int) : PlainDocument() {
     override fun insertString(offs: Int, str: String?, attr: AttributeSet?) {
         if (str == null) return
@@ -80,13 +111,18 @@ private class ToggleSwitch(initial: Boolean = false) : JComponent() {
 /** Rounded frame around a preview bitmap; halo pad keeps a soft glow visible outside the image. */
 private class PreviewFramePanel : JPanel(null) {
     companion object {
-        const val RADIUS = 10
+        const val BASE_RADIUS = 10
         const val HALO_PAD = 5
     }
+
+    var cornerScalePercent: Int = DEFAULT_PREVIEW_SCALE_PERCENT
 
     init {
         isOpaque = false
     }
+
+    private fun cornerRadius(): Int =
+        kotlin.math.round(BASE_RADIUS * cornerScalePercent / 100.0).toInt().coerceAtLeast(4)
 
     fun mountPreview(comp: JComponent, slotWidth: Int? = null, alignContentRight: Boolean = false) {
         removeAll()
@@ -129,13 +165,14 @@ private class PreviewFramePanel : JPanel(null) {
             g2.fillRoundRect(
                 pad - spread, pad - spread,
                 cardW + spread * 2, cardH + spread * 2,
-                RADIUS + spread, RADIUS + spread,
+                cornerRadius() + spread, cornerRadius() + spread,
             )
         }
+        val r = cornerRadius()
         g2.color = PreviewDisplayTheme.widgetBackground()
-        g2.fillRoundRect(pad, pad, cardW, cardH, RADIUS, RADIUS)
+        g2.fillRoundRect(pad, pad, cardW, cardH, r, r)
         g2.color = if (light) Color(0, 0, 0, 28) else Color(255, 255, 255, 45)
-        g2.drawRoundRect(pad, pad, cardW - 1, cardH - 1, RADIUS, RADIUS)
+        g2.drawRoundRect(pad, pad, cardW - 1, cardH - 1, r, r)
         g2.dispose()
         super.paintComponent(g)
     }
@@ -144,7 +181,8 @@ private class PreviewFramePanel : JPanel(null) {
         val g2 = g.create() as Graphics2D
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         val pad = HALO_PAD.toFloat()
-        g2.clip = RoundRectangle2D.Float(pad, pad, (width - pad * 2).coerceAtLeast(1f), (height - pad * 2).coerceAtLeast(1f), RADIUS.toFloat(), RADIUS.toFloat())
+        val r = cornerRadius().toFloat()
+        g2.clip = RoundRectangle2D.Float(pad, pad, (width - pad * 2).coerceAtLeast(1f), (height - pad * 2).coerceAtLeast(1f), r, r)
         super.paintChildren(g2)
         g2.dispose()
     }
@@ -324,9 +362,8 @@ class ClaudeSettingsConfigurable : Configurable {
         private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
         private const val DONATE_URL  = "https://buymeacoffee.com/nikolenkote"
         private const val GITHUB_URL  = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
-        private const val WIDGET_PREVIEW_BASE_W = 300
-        private const val ACCOUNT_LABEL_COLUMNS = 45
-        private const val ACCOUNT_LABEL_MAX_LENGTH = 200
+        private const val ACCOUNT_LABEL_COLUMNS = 22
+        private const val ACCOUNT_LABEL_MAX_LENGTH = 256
     }
 
     override fun getDisplayName() = "Claude Token Monitor"
@@ -400,9 +437,18 @@ class ClaudeSettingsConfigurable : Configurable {
         return p
     }
 
-    private fun optionsCell(label: String, vararg parts: JComponent): JPanel = flowRowLeft {
-        add(JLabel(label))
-        parts.forEach { add(it) }
+    private fun optionsRow(vararg parts: JComponent): JPanel = JPanel().apply {
+        layout = BoxLayout(this, BoxLayout.X_AXIS)
+        isOpaque = false
+        alignmentX = Component.LEFT_ALIGNMENT
+        parts.forEachIndexed { i, c ->
+            if (i > 0) add(Box.createHorizontalStrut(12))
+            c.alignmentX = Component.LEFT_ALIGNMENT
+            add(c)
+        }
+        add(Box.createHorizontalGlue())
+        val h = preferredSize.height.coerceAtLeast(1)
+        maximumSize = Dimension(Int.MAX_VALUE, h)
     }
 
     private fun buildOptionsSection(): JPanel {
@@ -412,21 +458,22 @@ class ClaudeSettingsConfigurable : Configurable {
         langCombo!!.preferredSize = langCombo!!.preferredSize
         langCombo!!.maximumSize = Dimension(langCombo!!.preferredSize.width + 8, langCombo!!.preferredSize.height)
 
-        p.add(leftAlignColumn(logoAnimRow(
-            optionsCell(S.accountLabelField, accountLabelField!!),
-            optionsCell(S.refreshLabel, refreshSpinner!!, JLabel(S.refreshUnit)),
-            optionsCell(S.languageLabel, langCombo!!),
-        )), gbc(0, 0, width = 2, top = 6))
-
         notify5hSpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold5h.coerceIn(0, 100), 0, 100, 5))
         notify7dSpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold7d.coerceIn(0, 100), 0, 100, 5))
         popupHideDelaySpinner = JSpinner(SpinnerNumberModel(s.popupHideDelayMs.coerceIn(500, 30000), 500, 30000, 500))
-        p.add(leftAlignColumn(logoAnimRow(
-            optionsCell(S.notifyThreshold5hLabel, notify5hSpinner!!, JLabel("%")),
-            optionsCell(S.notifyThreshold7dLabel, notify7dSpinner!!, JLabel("%")),
-            optionsCell(S.popupHideDelayLabel, popupHideDelaySpinner!!, JLabel(S.popupHideDelayUnit)),
-        )), gbc(0, 1, width = 2, top = 6))
 
+        val row1 = optionsRow(
+            JLabel(S.accountLabelField), accountLabelField!!,
+            JLabel(S.refreshLabel), refreshSpinner!!, JLabel(S.refreshUnit),
+            JLabel(S.languageLabel), langCombo!!,
+        )
+        val row2 = optionsRow(
+            JLabel(S.notifyThreshold5hLabel), notify5hSpinner!!, JLabel("%"),
+            JLabel(S.notifyThreshold7dLabel), notify7dSpinner!!, JLabel("%"),
+            JLabel(S.popupHideDelayLabel), popupHideDelaySpinner!!, JLabel(S.popupHideDelayUnit),
+        )
+        p.add(row1, gbc(0, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 6))
+        p.add(row2, gbc(0, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 4))
         return p
     }
 
@@ -479,11 +526,15 @@ class ClaudeSettingsConfigurable : Configurable {
             showStatusText = textToggle.isSelected
             textFormatCombo?.isEnabled = showStatusText
             statusTextFontSizeSpinner?.isEnabled = showStatusText
-            showPercentSignCheck?.isEnabled = showStatusText
             badgeTransparentCheck?.isEnabled = showStatusText
+            syncShowPercentSignEnabled()
             updatePreview()
         }
-        textFormatCombo!!.addActionListener { updatePreview() }
+        textFormatCombo!!.addActionListener {
+            syncShowPercentSignEnabled()
+            updatePreview()
+        }
+        syncShowPercentSignEnabled()
 
         // ── Element + Overlay containers ─────────────────────────────────────
         elementListContainer = JPanel(GridBagLayout()).apply { isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
@@ -743,23 +794,45 @@ class ClaudeSettingsConfigurable : Configurable {
         }
 
         parent.add(subSectionSep(S.logoAnimSection))
-        parent.add(logoAnimRow(
-            logoAnimCell(S.logoRotSpeedLabel, logoRotSpeedCombo!!),
-            logoAnimCell(S.logoBreatheAmpLabel, logoBreatheAmpCombo!!),
-            logoAnimCell(S.logoBreatheSpeedLabel, logoBreatheSpeedCombo!!),
-            logoAnimCell(S.logoOrbitSpeedLabel, logoOrbitSpeedCombo!!),
-            logoAnimCell(S.logoGlitchFreqLabel, logoGlitchFreqCombo!!),
-        ))
-        parent.add(logoAnimRow(
-            logoAnimCell(S.logoNoiseCountLabel, logoNoiseCountCombo!!),
-            logoAnimCell(S.logoParticleCountLabel, logoParticleCountCombo!!),
-            logoAnimCell(S.logoTrailLenLabel, logoTrailLenCombo!!),
-            logoAnimCell(S.logoMarbleCountLabel, logoMarbleCountCombo!!),
-            JPanel(FlowLayout(FlowLayout.LEFT, 2, 0)).apply {
-                isOpaque = false
-                add(resetBtn)
-            },
-        ))
+        val grid = JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(logoAnimRow(
+                logoAnimCell(S.logoRotSpeedLabel, logoRotSpeedCombo!!),
+                logoAnimCell(S.logoBreatheAmpLabel, logoBreatheAmpCombo!!),
+                logoAnimCell(S.logoBreatheSpeedLabel, logoBreatheSpeedCombo!!),
+            ))
+            add(logoAnimRow(
+                logoAnimCell(S.logoOrbitSpeedLabel, logoOrbitSpeedCombo!!),
+                logoAnimCell(S.logoGlitchFreqLabel, logoGlitchFreqCombo!!),
+                logoAnimCell(S.logoNoiseCountLabel, logoNoiseCountCombo!!),
+            ))
+            add(logoAnimRow(
+                logoAnimCell(S.logoParticleCountLabel, logoParticleCountCombo!!),
+                logoAnimCell(S.logoTrailLenLabel, logoTrailLenCombo!!),
+                logoAnimCell(S.logoMarbleCountLabel, logoMarbleCountCombo!!),
+            ))
+            val ps = preferredSize
+            maximumSize = Dimension(ps.width.coerceAtLeast(1), ps.height.coerceAtLeast(1))
+        }
+        val gridW = grid.preferredSize.width.coerceAtLeast(1)
+        val resetRow = JPanel(FlowLayout(FlowLayout.CENTER, 0, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(resetBtn)
+            val h = preferredSize.height.coerceAtLeast(1)
+            preferredSize = Dimension(gridW, h)
+            maximumSize = Dimension(gridW, h)
+            minimumSize = Dimension(gridW, h)
+        }
+        parent.add(JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(grid)
+            add(resetRow)
+        })
     }
 
     private fun buildPreviewColumn(): JPanel {
@@ -769,7 +842,7 @@ class ClaudeSettingsConfigurable : Configurable {
             alignmentX = Component.LEFT_ALIGNMENT
         }
         popupPreviewScaleCombo = JComboBox(arrayOf(100, 150, 200)).apply {
-            selectedItem = 100
+            selectedItem = DEFAULT_PREVIEW_SCALE_PERCENT
             renderer = object : DefaultListCellRenderer() {
                 override fun getListCellRendererComponent(
                     list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
@@ -848,14 +921,7 @@ class ClaudeSettingsConfigurable : Configurable {
                 add(JLabel(S.popupPreviewLabel).apply {
                     font = font.deriveFont(Font.BOLD, 11f)
                 })
-                previewExampleChip = JLabel(S.previewExampleBadge).apply {
-                    font = font.deriveFont(Font.BOLD, 9f)
-                    foreground = Color.WHITE
-                    background = Color(0x3B, 0x82, 0xF6)
-                    isOpaque = true
-                    border = JBUI.Borders.empty(2, 6, 2, 6)
-                    isVisible = false
-                }
+                previewExampleChip = PreviewDataChipLabel(S.previewDataLive)
                 add(previewExampleChip!!)
             })
             add(previewControls)
@@ -875,7 +941,8 @@ class ClaudeSettingsConfigurable : Configurable {
         return column
     }
 
-    private fun previewScalePercent(): Int = popupPreviewScaleCombo?.selectedItem as? Int ?: 100
+    private fun previewScalePercent(): Int =
+        popupPreviewScaleCombo?.selectedItem as? Int ?: DEFAULT_PREVIEW_SCALE_PERCENT
 
     /** Example mode ON: new random demo data immediately (toggle, label, or Random example button). */
     private fun activateRandomExamplePreview() {
@@ -913,8 +980,20 @@ class ClaudeSettingsConfigurable : Configurable {
         previewSurfaceExampleMode = null
     }
 
+    private fun updatePreviewDataChip() {
+        val example = previewDataToggle?.isSelected == true
+        previewExampleChip?.text = if (example) S.previewDataExample else S.previewDataLive
+    }
+
+    private fun syncShowPercentSignEnabled() {
+        val showText = showStatusText
+        val fmt = textFormatCombo?.selectedItem as? StatusTextFormat
+        val percentNotApplicable = fmt == StatusTextFormat.RESET_TIME || fmt == StatusTextFormat.TOKENS
+        showPercentSignCheck?.isEnabled = showText && !percentNotApplicable
+    }
+
     private fun refreshAllPreviews() {
-        previewExampleChip?.isVisible = PreviewSampleData.usesSampleData()
+        updatePreviewDataChip()
         refreshPopupPreview()
         refreshWidgetPreview()
     }
@@ -950,6 +1029,7 @@ class ClaudeSettingsConfigurable : Configurable {
         val ps = surface.preferredSize
         surface.setSize(ps.width.coerceAtLeast(1), ps.height.coerceAtLeast(1))
         imagePanel.setImage(renderPreviewBitmap(surface, scale, drawExampleBadge = false))
+        frame.cornerScalePercent = scale
         frame.mountPreview(imagePanel)
         frame.revalidate()
         frame.repaint()
@@ -965,22 +1045,25 @@ class ClaudeSettingsConfigurable : Configurable {
         popupPreviewAnimTimer?.start()
     }
 
+    /** Same logical width as the popup preview card (content area, without halo). */
+    private fun popupPreviewLogicalWidth(): Int =
+        settingsPopupSurface?.preferredSize?.width?.coerceAtLeast(1)
+            ?: ClaudePopupContent.POPUP_NATURAL_W
+
     private fun refreshWidgetPreview() {
         val frame = widgetPreviewContainer ?: return
         val imagePanel = widgetPreviewImage ?: return
         val panel = previewPanel ?: return
         val scale = previewScalePercent()
-        val logicalW = settingsPopupSurface?.preferredSize?.width
-            ?: ClaudePopupContent.POPUP_NATURAL_W
         val s = ClaudeSettings.getInstance()
+        val slotW = popupPreviewLogicalWidth()
         val logicalH = WidgetPreviewPanel.previewHeight(s)
-        val pad = PreviewFramePanel.HALO_PAD * 2
-        val frameSize = scaledPreviewSize(logicalW + pad, logicalH + pad, scale)
-        panel.preferredSize = Dimension(logicalW, logicalH)
-        panel.minimumSize = Dimension(logicalW, logicalH)
-        panel.maximumSize = Dimension(logicalW, logicalH)
+        panel.preferredSize = Dimension(slotW, logicalH)
+        panel.minimumSize = Dimension(slotW, logicalH)
+        panel.maximumSize = Dimension(slotW, logicalH)
         imagePanel.setImage(renderWidgetPreviewBitmap(panel, scale))
-        frame.mountPreview(imagePanel, frameSize.width, alignContentRight = false)
+        frame.cornerScalePercent = scale
+        frame.mountPreview(imagePanel)
         frame.revalidate()
         frame.repaint()
     }
@@ -1430,7 +1513,7 @@ class ClaudeSettingsConfigurable : Configurable {
         rebuildElementList(refreshPreviewAfter = false)
         textFormatCombo?.isEnabled          = showStatusText
         statusTextFontSizeSpinner?.isEnabled = showStatusText
-        showPercentSignCheck?.isEnabled      = showStatusText
+        syncShowPercentSignEnabled()
     }
 
     override fun disposeUIResources() {
