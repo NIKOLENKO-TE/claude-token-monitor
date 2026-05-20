@@ -2,7 +2,8 @@ package com.claudemonitor.settings
 
 import com.claudemonitor.services.ClaudeApiService
 import com.claudemonitor.statusbar.ClaudePopupContent
-import com.claudemonitor.statusbar.LogoAnimPreviewPanel
+import com.claudemonitor.statusbar.ClaudeStatusBarWidget
+import com.claudemonitor.statusbar.SettingsPopupPreviewSurface
 import com.claudemonitor.statusbar.WidgetPreviewPanel
 import com.intellij.ide.BrowserUtil
 import javax.swing.SwingUtilities
@@ -14,21 +15,36 @@ import com.intellij.ui.ColorPanel
 import com.intellij.util.ui.JBUI
 import java.awt.*
 import java.awt.datatransfer.StringSelection
+import java.awt.event.HierarchyEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.awt.geom.RoundRectangle2D
+import java.awt.image.BufferedImage
 import java.io.File
+import java.awt.AlphaComposite
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.swing.*
+import javax.swing.text.AttributeSet
+import javax.swing.text.PlainDocument
+
+private class LengthLimitDocument(private val maxLen: Int) : PlainDocument() {
+    override fun insertString(offs: Int, str: String?, attr: AttributeSet?) {
+        if (str == null) return
+        val room = maxLen - length
+        if (room <= 0) return
+        super.insertString(offs, if (str.length <= room) str else str.take(room), attr)
+    }
+}
 
 private class ToggleSwitch(initial: Boolean = false) : JComponent() {
 
     var isSelected: Boolean = initial
         set(value) {
-            if (field != value) {
-                field = value
-                repaint()
-            }
+            if (field == value) return
+            field = value
+            repaint()
+            changeListeners.forEach { it() }
         }
 
     private val changeListeners = mutableListOf<() -> Unit>()
@@ -40,7 +56,6 @@ private class ToggleSwitch(initial: Boolean = false) : JComponent() {
         addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
                 isSelected = !isSelected
-                changeListeners.forEach { it() }
             }
         })
     }
@@ -60,6 +75,161 @@ private class ToggleSwitch(initial: Boolean = false) : JComponent() {
         g2.fillOval(thumbX, 2, thumbD, thumbD)
         g2.dispose()
     }
+}
+
+/** Rounded frame around a preview bitmap; halo pad keeps a soft glow visible outside the image. */
+private class PreviewFramePanel : JPanel(null) {
+    companion object {
+        const val RADIUS = 10
+        const val HALO_PAD = 5
+    }
+
+    init {
+        isOpaque = false
+    }
+
+    fun mountPreview(comp: JComponent, slotWidth: Int? = null, alignContentRight: Boolean = false) {
+        removeAll()
+        add(comp)
+        val ps = comp.preferredSize
+        val cw = ps.width.coerceAtLeast(1)
+        val ch = ps.height.coerceAtLeast(1)
+        val innerW = cw + HALO_PAD * 2
+        val innerH = ch + HALO_PAD * 2
+        val fw = slotWidth?.coerceAtLeast(innerW) ?: innerW
+        val x = if (alignContentRight && fw > innerW) fw - HALO_PAD - cw else HALO_PAD
+        comp.setBounds(x, HALO_PAD, cw, ch)
+        lockSize(Dimension(fw, innerH))
+    }
+
+    private fun lockSize(dim: Dimension) {
+        preferredSize = dim
+        minimumSize = dim
+        maximumSize = dim
+    }
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        val light = PreviewDisplayTheme.lightPreview
+        val pad = HALO_PAD
+        val cardW = (w - pad * 2).coerceAtLeast(1)
+        val cardH = (h - pad * 2).coerceAtLeast(1)
+        val haloLayers = if (light) {
+            intArrayOf(14, 10, 6)
+        } else {
+            intArrayOf(22, 14, 8)
+        }
+        for (i in haloLayers.indices.reversed()) {
+            val spread = i + 1
+            val alpha = haloLayers[i]
+            g2.color = if (light) Color(0x6B, 0x72, 0x80, alpha) else Color(0xE2, 0xE8, 0xF0, alpha)
+            g2.fillRoundRect(
+                pad - spread, pad - spread,
+                cardW + spread * 2, cardH + spread * 2,
+                RADIUS + spread, RADIUS + spread,
+            )
+        }
+        g2.color = PreviewDisplayTheme.widgetBackground()
+        g2.fillRoundRect(pad, pad, cardW, cardH, RADIUS, RADIUS)
+        g2.color = if (light) Color(0, 0, 0, 28) else Color(255, 255, 255, 45)
+        g2.drawRoundRect(pad, pad, cardW - 1, cardH - 1, RADIUS, RADIUS)
+        g2.dispose()
+        super.paintComponent(g)
+    }
+
+    override fun paintChildren(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        val pad = HALO_PAD.toFloat()
+        g2.clip = RoundRectangle2D.Float(pad, pad, (width - pad * 2).coerceAtLeast(1f), (height - pad * 2).coerceAtLeast(1f), RADIUS.toFloat(), RADIUS.toFloat())
+        super.paintChildren(g2)
+        g2.dispose()
+    }
+}
+
+/** Shows a pre-rendered preview bitmap only (no live Swing popup in the tree). */
+private class PreviewImagePanel : JPanel(null) {
+    private var image: BufferedImage? = null
+
+    init {
+        isOpaque = false
+    }
+
+    fun setImage(image: BufferedImage?) {
+        this.image = image
+    }
+
+    override fun getPreferredSize(): Dimension {
+        val img = image ?: return Dimension(1, 1)
+        return Dimension(img.width.coerceAtLeast(1), img.height.coerceAtLeast(1))
+    }
+
+    override fun getMaximumSize(): Dimension = preferredSize
+
+    override fun getMinimumSize(): Dimension = preferredSize
+
+    override fun paintComponent(g: Graphics) {
+        val img = image ?: return
+        val g2 = g.create() as Graphics2D
+        applyPreviewRenderHints(g2)
+        val dw = width.coerceAtLeast(1)
+        val dh = height.coerceAtLeast(1)
+        if (img.width == dw && img.height == dh) {
+            g2.drawImage(img, 0, 0, null)
+        } else {
+            g2.drawImage(img, 0, 0, dw, dh, null)
+        }
+        g2.dispose()
+    }
+}
+
+private fun applyPreviewRenderHints(g2: Graphics2D) {
+    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+    g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+    g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+    g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+    g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+}
+
+private fun renderPreviewBitmap(comp: JComponent, scalePercent: Int, drawExampleBadge: Boolean): BufferedImage {
+    val w = comp.preferredSize.width.coerceAtLeast(1)
+    val h = comp.preferredSize.height.coerceAtLeast(1)
+    comp.setSize(w, h)
+    val scale = scalePercent / 100.0
+    val dw = kotlin.math.ceil(w * scale).toInt().coerceAtLeast(1)
+    val dh = kotlin.math.ceil(h * scale).toInt().coerceAtLeast(1)
+    val img = BufferedImage(dw, dh, BufferedImage.TYPE_INT_ARGB)
+    val g = img.createGraphics() as Graphics2D
+    applyPreviewRenderHints(g)
+    g.composite = AlphaComposite.Clear
+    g.fillRect(0, 0, dw, dh)
+    g.composite = AlphaComposite.SrcOver
+    g.scale(scale, scale)
+    comp.paint(g)
+    g.dispose()
+    if (drawExampleBadge) {
+        val g2 = img.createGraphics() as Graphics2D
+        applyPreviewRenderHints(g2)
+        PreviewSampleData.drawExampleBadge(g2, dw, dh)
+        g2.dispose()
+    }
+    return img
+}
+
+/** Widget preview bitmap — tight to panel size (no wide slot / right crop). */
+private fun renderWidgetPreviewBitmap(panel: JComponent, scalePercent: Int): BufferedImage =
+    renderPreviewBitmap(panel, scalePercent, drawExampleBadge = false)
+
+private fun scaledPreviewSize(logicalW: Int, logicalH: Int, scalePercent: Int): Dimension {
+    val scale = scalePercent / 100.0
+    return Dimension(
+        kotlin.math.ceil(logicalW * scale).toInt().coerceAtLeast(1),
+        kotlin.math.ceil(logicalH * scale).toInt().coerceAtLeast(1),
+    )
 }
 
 class ClaudeSettingsConfigurable : Configurable {
@@ -100,17 +270,18 @@ class ClaudeSettingsConfigurable : Configurable {
     private var showPopupDotToggle: ToggleSwitch? = null
     private var barsAsRingsToggle: ToggleSwitch? = null
 
-    // Logo animation preview + spinners
-    private var logoPreviewPanel: LogoAnimPreviewPanel? = null
-    private var logoRotSpeedSpinner: JSpinner? = null
-    private var logoBreatheAmpSpinner: JSpinner? = null
-    private var logoBreatheSpeedSpinner: JSpinner? = null
-    private var logoGlitchFreqSpinner: JSpinner? = null
-    private var logoNoiseCountSpinner: JSpinner? = null
-    private var logoParticleCountSpinner: JSpinner? = null
-    private var logoTrailLenSpinner: JSpinner? = null
-    private var logoOrbitSpeedSpinner: JSpinner? = null
-    private var logoMarbleCountSpinner: JSpinner? = null
+    // Logo animation tuning (preset combos)
+    private var logoRotSpeedCombo: JComboBox<Float>? = null
+    private var logoBreatheAmpCombo: JComboBox<Float>? = null
+    private var logoBreatheSpeedCombo: JComboBox<Float>? = null
+    private var logoGlitchFreqCombo: JComboBox<Float>? = null
+    private var logoNoiseCountCombo: JComboBox<Int>? = null
+    private var logoParticleCountCombo: JComboBox<Int>? = null
+    private var logoTrailLenCombo: JComboBox<Int>? = null
+    private var logoOrbitSpeedCombo: JComboBox<Float>? = null
+    private var logoMarbleCountCombo: JComboBox<Int>? = null
+    /** Tracks Live vs Example for popup surface recreation on toggle. */
+    private var previewSurfaceExampleMode: Boolean? = null
     private var popupHideDelaySpinner: JSpinner? = null
     private var chartTimeIntervalCombo: JComboBox<ChartTimeInterval>? = null
     private var showChartToggle: ToggleSwitch? = null
@@ -123,9 +294,20 @@ class ClaudeSettingsConfigurable : Configurable {
     private var chartColor7dUsagePanel: ColorPanel? = null
     private var chartColor7dLeftPanel: ColorPanel? = null
 
-    private var popupPreviewContainer: JPanel? = null
+    private var popupPreviewContainer: PreviewFramePanel? = null
+    private var widgetPreviewContainer: PreviewFramePanel? = null
+    private var popupPreviewImage: PreviewImagePanel? = null
+    private var widgetPreviewImage: PreviewImagePanel? = null
+    private var settingsPopupSurface: SettingsPopupPreviewSurface? = null
+    private var popupPreviewAnimTimer: Timer? = null
+    private var popupPreviewScaleCombo: JComboBox<Int>? = null
+    private var previewThemeToggle: ToggleSwitch? = null
+    private var previewDataToggle: ToggleSwitch? = null
+    private var previewExampleChip: JLabel? = null
     private var originalState: ClaudeSettings.State? = null
     private var wasApplied = false
+    /** Blocks preview refresh / updatePreview while bulk-syncing UI (reset, restore defaults). */
+    private var suppressPreviewUpdates = false
 
     private var showRing5h = true
     private var showRing7d = true
@@ -139,10 +321,12 @@ class ClaudeSettingsConfigurable : Configurable {
     private var elementRows = mutableListOf("ring5h", "bars", "ring7d")
 
     companion object {
-        private const val CONSOLE_URL   = "https://console.anthropic.com/settings/keys"
-        private const val DONATE_URL    = "https://buymeacoffee.com/nikolenkote"
-        private const val GITHUB_URL    = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
-        private const val PREVIEW_COL_W = 342
+        private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
+        private const val DONATE_URL  = "https://buymeacoffee.com/nikolenkote"
+        private const val GITHUB_URL  = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
+        private const val WIDGET_PREVIEW_BASE_W = 300
+        private const val ACCOUNT_LABEL_COLUMNS = 45
+        private const val ACCOUNT_LABEL_MAX_LENGTH = 200
     }
 
     override fun getDisplayName() = "Claude Token Monitor"
@@ -152,9 +336,16 @@ class ClaudeSettingsConfigurable : Configurable {
         wasApplied = false
         val s = ClaudeSettings.getInstance()
         apiKeyField        = JPasswordField(40).apply { text = s.apiKey }
-        accountLabelField  = JTextField(20).apply { text = s.accountLabel; toolTipText = S.accountLabelHint }
+        accountLabelField  = JTextField(ACCOUNT_LABEL_COLUMNS).apply {
+            document = LengthLimitDocument(ACCOUNT_LABEL_MAX_LENGTH)
+            text = s.accountLabel.take(ACCOUNT_LABEL_MAX_LENGTH)
+            toolTipText = S.accountLabelHint
+        }
         refreshSpinner     = JSpinner(SpinnerNumberModel(s.refreshIntervalSeconds, 10, 3600, 10))
-        langCombo          = JComboBox(Language.entries.toTypedArray()).apply { selectedItem = s.language }
+        langCombo          = JComboBox(Language.entries.toTypedArray()).apply {
+            selectedItem = s.language
+            prototypeDisplayValue = Language.DE
+        }
 
         val content = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
@@ -187,6 +378,9 @@ class ClaudeSettingsConfigurable : Configurable {
             toolTipText = "Project on GitHub"
             addActionListener { BrowserUtil.browse(GITHUB_URL) }
         })
+        linkPanel.add(JButton(S.resetAllSettingsBtn).apply {
+            addActionListener { resetAllSettingsToDefaults() }
+        })
         return linkPanel
     }
 
@@ -206,42 +400,32 @@ class ClaudeSettingsConfigurable : Configurable {
         return p
     }
 
+    private fun optionsCell(label: String, vararg parts: JComponent): JPanel = flowRowLeft {
+        add(JLabel(label))
+        parts.forEach { add(it) }
+    }
+
     private fun buildOptionsSection(): JPanel {
         val s = ClaudeSettings.getInstance()
         val p = sectionPanel(S.optionsSection)
 
-        p.add(JLabel(S.accountLabelField), gbc(0, 0, top = 6))
-        p.add(accountLabelField!!, gbc(1, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        langCombo!!.preferredSize = langCombo!!.preferredSize
+        langCombo!!.maximumSize = Dimension(langCombo!!.preferredSize.width + 8, langCombo!!.preferredSize.height)
 
-        p.add(JLabel(S.refreshLabel), gbc(0, 1, top = 6))
-        val spinRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
-        spinRow.add(refreshSpinner!!)
-        spinRow.add(JLabel(S.refreshUnit))
-        p.add(spinRow, gbc(1, 1, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        p.add(leftAlignColumn(logoAnimRow(
+            optionsCell(S.accountLabelField, accountLabelField!!),
+            optionsCell(S.refreshLabel, refreshSpinner!!, JLabel(S.refreshUnit)),
+            optionsCell(S.languageLabel, langCombo!!),
+        )), gbc(0, 0, width = 2, top = 6))
 
-        p.add(JLabel(S.languageLabel), gbc(0, 2, top = 6))
-        p.add(langCombo!!, gbc(1, 2, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
-
-        p.add(JLabel(S.notifyThreshold5hLabel), gbc(0, 3, top = 6))
         notify5hSpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold5h.coerceIn(0, 100), 0, 100, 5))
-        val row5h = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
-        row5h.add(notify5hSpinner!!)
-        row5h.add(JLabel("%"))
-        p.add(row5h, gbc(1, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
-
-        p.add(JLabel(S.notifyThreshold7dLabel), gbc(0, 4, top = 6))
         notify7dSpinner = JSpinner(SpinnerNumberModel(s.notifyThreshold7d.coerceIn(0, 100), 0, 100, 5))
-        val row7d = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
-        row7d.add(notify7dSpinner!!)
-        row7d.add(JLabel("%"))
-        p.add(row7d, gbc(1, 4, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
-
-        p.add(JLabel(S.popupHideDelayLabel), gbc(0, 5, top = 6))
         popupHideDelaySpinner = JSpinner(SpinnerNumberModel(s.popupHideDelayMs.coerceIn(500, 30000), 500, 30000, 500))
-        val rowDelay = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
-        rowDelay.add(popupHideDelaySpinner!!)
-        rowDelay.add(JLabel(S.popupHideDelayUnit))
-        p.add(rowDelay, gbc(1, 5, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, top = 6))
+        p.add(leftAlignColumn(logoAnimRow(
+            optionsCell(S.notifyThreshold5hLabel, notify5hSpinner!!, JLabel("%")),
+            optionsCell(S.notifyThreshold7dLabel, notify7dSpinner!!, JLabel("%")),
+            optionsCell(S.popupHideDelayLabel, popupHideDelaySpinner!!, JLabel(S.popupHideDelayUnit)),
+        )), gbc(0, 1, width = 2, top = 6))
 
         return p
     }
@@ -316,29 +500,8 @@ class ClaudeSettingsConfigurable : Configurable {
         col2.add(subSectionSep(S.overlaysLabel))
         col2.add(overlayListContainer!!)
 
-        // ── Col 3: Chart ─────────────────────────────────────────────────────
-        val col3 = buildChartColumn(s)
-
-        // ── Col 4: Logo Animation (Tuning) ───────────────────────────────────
-        val col4 = buildLogoAnimColumn(s)
-
         // ── Col 5: Previews ──────────────────────────────────────────────────
         val col5 = buildPreviewColumn()
-
-        // ── Top row: 5 columns ───────────────────────────────────────────────
-        val topRow = JPanel(GridBagLayout()).apply { isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
-        listOf(col1, col2, col3, col4).forEachIndexed { i, col ->
-            topRow.add(col, GridBagConstraints().apply {
-                gridx = i; gridy = 0; weightx = 0.0; weighty = 1.0
-                fill = GridBagConstraints.BOTH; anchor = GridBagConstraints.NORTHWEST
-                insets = Insets(0, if (i == 0) 0 else 6, 0, 0)
-            })
-        }
-        topRow.add(col5, GridBagConstraints().apply {
-            gridx = 4; gridy = 0; weightx = 1.0; weighty = 1.0
-            fill = GridBagConstraints.BOTH; anchor = GridBagConstraints.NORTHWEST
-            insets = Insets(0, 6, 0, 0)
-        })
 
         // ── Colors ───────────────────────────────────────────────────────────
         colorLowPanel   = ColorPanel().apply { selectedColor = s.colorLow;   addActionListener { updatePreview() } }
@@ -358,16 +521,14 @@ class ClaudeSettingsConfigurable : Configurable {
 
         val colorsCol = colPanel()
         colorsCol.add(subSectionSep(S.colorsLabel))
-        colorsCol.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+        colorsCol.add(flowRowLeft {
             add(JLabel(S.colorLowShort));  add(colorLowPanel!!)
             add(JLabel("→")); add(thresholdLowMidSpinner!!); add(JLabel("% →"))
             add(JLabel(S.colorMidShort));  add(colorMidPanel!!)
             add(JLabel("→")); add(thresholdMidHighSpinner!!); add(JLabel("% →"))
             add(JLabel(S.colorHighShort)); add(colorHighPanel!!)
         })
-        colorsCol.add(JPanel(FlowLayout(FlowLayout.LEFT, 6, 2)).apply {
-            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+        colorsCol.add(flowRowLeft {
             add(JLabel(S.colorErrorLabel)); add(colorErrorPanel!!)
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.colorIdleLabel)); add(colorIdlePanel!!)
@@ -397,44 +558,45 @@ class ClaudeSettingsConfigurable : Configurable {
 
         val sizesCol = colPanel()
         sizesCol.add(subSectionSep(S.sizeLabel))
-        sizesCol.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+        sizesCol.add(flowRowLeft {
             add(JLabel(S.ringStrokeLabel));      add(ringStrokeSpinner!!);      add(JLabel(S.pixelsUnit))
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.indicatorStrokeLabel)); add(indicatorStrokeSpinner!!); add(JLabel(S.pixelsUnit))
         })
-        sizesCol.add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-            isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+        sizesCol.add(flowRowLeft {
             add(JLabel(S.barLengthLabel));      add(barLengthSpinner!!);      add(JLabel(S.pixelsUnit))
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.barThicknessLabel));   add(barThicknessSpinner!!);   add(JLabel(S.pixelsUnit))
             add(Box.createHorizontalStrut(8))
             add(JLabel(S.elementSpacingLabel)); add(elementSpacingSpinner!!); add(JLabel(S.pixelsUnit))
         })
+        addLogoAnimBlock(s, sizesCol)
 
-        // ── Bottom row: Colors + Size ─────────────────────────────────────────
-        val bottomRow = JPanel(GridBagLayout()).apply { isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
-        bottomRow.add(colorsCol, GridBagConstraints().apply {
-            gridx = 0; gridy = 0; weightx = 1.0; weighty = 0.0
-            fill = GridBagConstraints.HORIZONTAL; anchor = GridBagConstraints.NORTHWEST
-            insets = Insets(0, 0, 0, 6)
-        })
-        bottomRow.add(sizesCol, GridBagConstraints().apply {
-            gridx = 1; gridy = 0; weightx = 1.0; weighty = 0.0
-            fill = GridBagConstraints.HORIZONTAL; anchor = GridBagConstraints.NORTHWEST
-            insets = Insets(0, 6, 0, 0)
-        })
+        // ── Col 3: Chart + Colors + Size + Logo Animation ────────────────────
+        val col3 = buildChartColumn(s, colorsCol, sizesCol)
+
+        // ── Main grid ────────────────────────────────────────────────────────
+        val mainGrid = JPanel(GridBagLayout()).apply { isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
+        fun colGbc(gx: Int, gy: Int, gw: Int = 1, gh: Int = 1, top: Int = 0) = GridBagConstraints().apply {
+            gridx = gx; gridy = gy; gridwidth = gw; gridheight = gh
+            weightx = 0.0; weighty = 0.0
+            fill = GridBagConstraints.NONE
+            anchor = GridBagConstraints.NORTHWEST
+            insets = Insets(top, 0, 0, if (gx < 2) 6 else 0)
+        }
+        mainGrid.add(leftAlignColumn(col1), colGbc(0, 0))
+        mainGrid.add(leftAlignColumn(col2), colGbc(1, 0))
+        mainGrid.add(leftAlignColumn(col5), colGbc(2, 0, gh = 2))
+        mainGrid.add(leftAlignColumn(col3), colGbc(0, 1, gw = 2, top = 4))
 
         // ── Assemble ─────────────────────────────────────────────────────────
         val content = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
-            add(topRow)
-            add(Box.createVerticalStrut(4))
-            add(bottomRow)
+            add(mainGrid)
         }
-        outer.add(content, BorderLayout.CENTER)
+        outer.add(content, BorderLayout.WEST)
         return outer
     }
 
@@ -444,9 +606,34 @@ class ClaudeSettingsConfigurable : Configurable {
         alignmentX = Component.LEFT_ALIGNMENT
     }
 
-    private fun buildChartColumn(s: ClaudeSettings): JPanel {
+    /** Flow row sized to its contents (does not stretch to full column width). */
+    private fun flowRowLeft(init: JPanel.() -> Unit): JPanel {
+        val row = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            init()
+        }
+        val ps = row.preferredSize
+        row.maximumSize = Dimension(ps.width.coerceAtLeast(1), ps.height.coerceAtLeast(1))
+        return row
+    }
+
+    private fun chartFlowRow(init: JPanel.() -> Unit): JPanel = flowRowLeft(init)
+
+    /** Wraps a column so BoxLayout parents do not stretch it horizontally. */
+    private fun leftAlignColumn(panel: JPanel): JPanel =
+        JPanel(FlowLayout(FlowLayout.LEFT, 0, 0)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(panel)
+            val ps = preferredSize
+            maximumSize = Dimension(ps.width.coerceAtLeast(1), ps.height.coerceAtLeast(1))
+        }
+
+    private fun buildChartColumn(s: ClaudeSettings, colorsCol: JPanel, sizesCol: JPanel): JPanel {
         chartTimeIntervalCombo = JComboBox(ChartTimeInterval.entries.toTypedArray()).apply {
             selectedItem = s.chartTimeInterval
+            addActionListener { updatePreview() }
         }
         chartHeightSpinner = JSpinner(SpinnerNumberModel(s.chartHeight.coerceIn(20, 200), 20, 200, 4)).also {
             (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 3
@@ -458,7 +645,7 @@ class ClaudeSettingsConfigurable : Configurable {
         chartColor7dUsagePanel = ColorPanel().apply { selectedColor = s.chartColor7dUsage; addActionListener { updatePreview() } }
         chartColor7dLeftPanel  = ColorPanel().apply { selectedColor = s.chartColor7dLeft;  addActionListener { updatePreview() } }
 
-        val showChartT = ToggleSwitch(s.showChart).also { showChartToggle = it;        it.addChangeListener { updatePreview() } }
+        val showChartT = ToggleSwitch(s.showChart).also { showChartToggle = it; it.addChangeListener { updatePreview() } }
         val show5hU    = ToggleSwitch(s.chartShow5hUsage).also { chartShow5hUsageToggle = it; it.addChangeListener { updatePreview() } }
         val show5hL    = ToggleSwitch(s.chartShow5hLeft).also  { chartShow5hLeftToggle  = it; it.addChangeListener { updatePreview() } }
         val show7dU    = ToggleSwitch(s.chartShow7dUsage).also { chartShow7dUsageToggle = it; it.addChangeListener { updatePreview() } }
@@ -466,141 +653,361 @@ class ClaudeSettingsConfigurable : Configurable {
 
         return colPanel().apply {
             add(subSectionSep(S.chartSection))
-            add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-                isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(chartFlowRow {
                 add(showChartT); add(JLabel(S.showChartLabel))
                 add(Box.createHorizontalStrut(12))
                 add(JLabel(S.chartHeightLabel)); add(chartHeightSpinner!!); add(JLabel(S.pixelsUnit))
                 add(Box.createHorizontalStrut(8))
                 add(JLabel(S.chartIntervalLabel)); add(chartTimeIntervalCombo!!)
             })
-            add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-                isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(chartFlowRow {
                 add(show5hU); add(JLabel(S.chartSeries5hUsage)); add(chartColor5hUsagePanel!!)
                 add(Box.createHorizontalStrut(8))
-                add(show5hL); add(JLabel(S.chartSeries5hLeft));  add(chartColor5hLeftPanel!!)
+                add(show5hL); add(JLabel(S.chartSeries5hLeft)); add(chartColor5hLeftPanel!!)
             })
-            add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-                isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
+            add(chartFlowRow {
                 add(show7dU); add(JLabel(S.chartSeries7dUsage)); add(chartColor7dUsagePanel!!)
                 add(Box.createHorizontalStrut(8))
-                add(show7dL); add(JLabel(S.chartSeries7dLeft));  add(chartColor7dLeftPanel!!)
+                add(show7dL); add(JLabel(S.chartSeries7dLeft)); add(chartColor7dLeftPanel!!)
             })
+            add(colorsCol)
+            add(sizesCol)
         }
     }
 
-    private fun buildLogoAnimColumn(s: ClaudeSettings): JPanel {
-        fun dblSpinner(v: Double, min: Double, max: Double, step: Double, cols: Int = 5): JSpinner =
-            JSpinner(SpinnerNumberModel(v, min, max, step)).also {
-                (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = cols
+    private fun logoAnimCell(label: String, control: JComponent): JPanel =
+        JPanel(FlowLayout(FlowLayout.LEFT, 2, 0)).apply {
+            isOpaque = false
+            add(JLabel(label))
+            add(control)
+        }
+
+    private fun logoAnimRow(vararg cells: JComponent): JPanel {
+        val row = JPanel(GridBagLayout()).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+        }
+        cells.forEachIndexed { i, cell ->
+            row.add(cell, GridBagConstraints().apply {
+                gridx = i; gridy = 0; weightx = 0.0; fill = GridBagConstraints.NONE
+                anchor = GridBagConstraints.WEST
+                insets = Insets(2, 0, 2, if (i < cells.lastIndex) 10 else 0)
+            })
+        }
+        val ps = row.preferredSize
+        row.maximumSize = Dimension(ps.width.coerceAtLeast(1), ps.height.coerceAtLeast(1))
+        return row
+    }
+
+    private fun floatPresetCombo(values: FloatArray, current: Float, onChange: () -> Unit): JComboBox<Float> {
+        val items = values.toTypedArray()
+        return JComboBox(items).apply {
+            selectedItem = LogoAnimPresets.nearest(values, current)
+            renderer = object : DefaultListCellRenderer() {
+                override fun getListCellRendererComponent(
+                    list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
+                ): java.awt.Component {
+                    val c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus) as JLabel
+                    c.text = if (value is Float) LogoAnimPresets.formatFloat(value) else ""
+                    return c
+                }
             }
+            addActionListener { onChange() }
+        }
+    }
 
-        logoRotSpeedSpinner      = dblSpinner(s.logoRotSpeed.toDouble(),       0.01, 0.30,  0.01).also { it.addChangeListener { updateLogoPreview() } }
-        logoBreatheAmpSpinner    = dblSpinner(s.logoBreatheAmp.toDouble(),     0.00, 0.50,  0.02).also { it.addChangeListener { updateLogoPreview() } }
-        logoBreatheSpeedSpinner  = dblSpinner(s.logoBreatheSpeed.toDouble(),   0.10, 3.00,  0.05).also { it.addChangeListener { updateLogoPreview() } }
-        logoGlitchFreqSpinner    = dblSpinner(s.logoGlitchFreq.toDouble(),     0.00, 1.00,  0.05).also { it.addChangeListener { updateLogoPreview() } }
-        logoNoiseCountSpinner    = JSpinner(SpinnerNumberModel(s.logoNoiseCount,    0, 50, 1)).also {
-            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
-            it.addChangeListener { updateLogoPreview() }
-        }
-        logoParticleCountSpinner = JSpinner(SpinnerNumberModel(s.logoParticleCount, 0, 20, 1)).also {
-            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
-            it.addChangeListener { updateLogoPreview() }
-        }
-        logoTrailLenSpinner      = JSpinner(SpinnerNumberModel(s.logoTrailLen,      0, 20, 1)).also {
-            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
-            it.addChangeListener { updateLogoPreview() }
-        }
-        logoOrbitSpeedSpinner    = dblSpinner(s.logoOrbitSpeed.toDouble(),     0.50, 10.00, 0.10).also { it.addChangeListener { updateLogoPreview() } }
-        logoMarbleCountSpinner   = JSpinner(SpinnerNumberModel(s.logoMarbleCount, 0, 10, 1)).also {
-            (it.editor as? JSpinner.DefaultEditor)?.textField?.columns = 4
-            it.addChangeListener { updateLogoPreview() }
+    private fun intPresetCombo(values: IntArray, current: Int, onChange: () -> Unit): JComboBox<Int> =
+        JComboBox(values.toTypedArray()).apply {
+            selectedItem = LogoAnimPresets.nearest(values, current)
+            addActionListener { onChange() }
         }
 
-        logoPreviewPanel = LogoAnimPreviewPanel().apply {
-            rotSpeed      = s.logoRotSpeed
-            breatheAmp    = s.logoBreatheAmp
-            breatheSpeed  = s.logoBreatheSpeed
-            glitchFreq    = s.logoGlitchFreq
-            noiseCount    = s.logoNoiseCount
-            particleCount = s.logoParticleCount
-            trailLen      = s.logoTrailLen
-            orbitSpeed    = s.logoOrbitSpeed
-            marbleCount   = s.logoMarbleCount
+    private fun addLogoAnimBlock(s: ClaudeSettings, parent: JPanel) {
+        fun onLogoChange() {
+            syncLogoSettingsFromCombos()
+            if (!suppressPreviewUpdates) refreshAllPreviews()
         }
 
-        val spinGrid = JPanel(GridBagLayout()).apply { isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT }
-        var r = 0
-        fun addRow(label: String, spinner: JSpinner) {
-            spinGrid.add(JLabel(label), GridBagConstraints().apply {
-                gridx = 0; gridy = r; weightx = 0.0; anchor = GridBagConstraints.WEST
-                insets = Insets(2, 4, 2, 4)
-            })
-            spinGrid.add(spinner, GridBagConstraints().apply {
-                gridx = 1; gridy = r++; weightx = 0.0; anchor = GridBagConstraints.WEST
-                insets = Insets(2, 0, 2, 4)
-            })
-        }
-        addRow(S.logoRotSpeedLabel,      logoRotSpeedSpinner!!)
-        addRow(S.logoBreatheAmpLabel,    logoBreatheAmpSpinner!!)
-        addRow(S.logoBreatheSpeedLabel,  logoBreatheSpeedSpinner!!)
-        addRow(S.logoOrbitSpeedLabel,    logoOrbitSpeedSpinner!!)
-        addRow(S.logoGlitchFreqLabel,    logoGlitchFreqSpinner!!)
-        addRow(S.logoNoiseCountLabel,    logoNoiseCountSpinner!!)
-        addRow(S.logoParticleCountLabel, logoParticleCountSpinner!!)
-        addRow(S.logoTrailLenLabel,      logoTrailLenSpinner!!)
-        addRow(S.logoMarbleCountLabel,   logoMarbleCountSpinner!!)
+        logoRotSpeedCombo      = floatPresetCombo(LogoAnimPresets.ROT_SPEED, s.logoRotSpeed, ::onLogoChange)
+        logoBreatheAmpCombo    = floatPresetCombo(LogoAnimPresets.BREATHE_AMP, s.logoBreatheAmp, ::onLogoChange)
+        logoBreatheSpeedCombo  = floatPresetCombo(LogoAnimPresets.BREATHE_SPEED, s.logoBreatheSpeed, ::onLogoChange)
+        logoGlitchFreqCombo    = floatPresetCombo(LogoAnimPresets.GLITCH_FREQ, s.logoGlitchFreq, ::onLogoChange)
+        logoNoiseCountCombo    = intPresetCombo(LogoAnimPresets.NOISE_COUNT, s.logoNoiseCount, ::onLogoChange)
+        logoParticleCountCombo = intPresetCombo(LogoAnimPresets.PARTICLE_COUNT, s.logoParticleCount, ::onLogoChange)
+        logoTrailLenCombo      = intPresetCombo(LogoAnimPresets.TRAIL_LEN, s.logoTrailLen, ::onLogoChange)
+        logoOrbitSpeedCombo    = floatPresetCombo(LogoAnimPresets.ORBIT_SPEED, s.logoOrbitSpeed, ::onLogoChange)
+        logoMarbleCountCombo   = intPresetCombo(LogoAnimPresets.MARBLE_COUNT, s.logoMarbleCount, ::onLogoChange)
 
-        return colPanel().apply {
-            add(subSectionSep(S.logoAnimSection))
-            add(spinGrid)
-            add(JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-                isOpaque = false; alignmentX = Component.LEFT_ALIGNMENT
-                add(JButton(S.logoAnimResetBtn).apply { addActionListener { resetLogoAnimToDefaults() } })
-            })
-            add(logoPreviewPanel!!.apply { alignmentX = Component.LEFT_ALIGNMENT })
+        val resetBtn = JButton(S.logoAnimResetBtn).apply {
+            addActionListener { resetLogoAnimToDefaults() }
         }
+
+        parent.add(subSectionSep(S.logoAnimSection))
+        parent.add(logoAnimRow(
+            logoAnimCell(S.logoRotSpeedLabel, logoRotSpeedCombo!!),
+            logoAnimCell(S.logoBreatheAmpLabel, logoBreatheAmpCombo!!),
+            logoAnimCell(S.logoBreatheSpeedLabel, logoBreatheSpeedCombo!!),
+            logoAnimCell(S.logoOrbitSpeedLabel, logoOrbitSpeedCombo!!),
+            logoAnimCell(S.logoGlitchFreqLabel, logoGlitchFreqCombo!!),
+        ))
+        parent.add(logoAnimRow(
+            logoAnimCell(S.logoNoiseCountLabel, logoNoiseCountCombo!!),
+            logoAnimCell(S.logoParticleCountLabel, logoParticleCountCombo!!),
+            logoAnimCell(S.logoTrailLenLabel, logoTrailLenCombo!!),
+            logoAnimCell(S.logoMarbleCountLabel, logoMarbleCountCombo!!),
+            JPanel(FlowLayout(FlowLayout.LEFT, 2, 0)).apply {
+                isOpaque = false
+                add(resetBtn)
+            },
+        ))
     }
 
     private fun buildPreviewColumn(): JPanel {
-        popupPreviewContainer = object : JPanel(BorderLayout()) {
-            override fun getMaximumSize() = Dimension(super.getMaximumSize().width, preferredSize.height)
-        }.also {
-            it.isOpaque = false
-            it.alignmentX = Component.LEFT_ALIGNMENT
-            it.border = BorderFactory.createLineBorder(Color(128, 128, 128, 80), 1, true)
-            it.add(ClaudePopupContent(ClaudeApiService.getInstance().lastData), BorderLayout.CENTER)
+        popupPreviewImage = PreviewImagePanel()
+        widgetPreviewImage = PreviewImagePanel()
+        popupPreviewContainer = PreviewFramePanel().apply {
+            alignmentX = Component.LEFT_ALIGNMENT
+        }
+        popupPreviewScaleCombo = JComboBox(arrayOf(100, 150, 200)).apply {
+            selectedItem = 100
+            renderer = object : DefaultListCellRenderer() {
+                override fun getListCellRendererComponent(
+                    list: JList<*>?, value: Any?, index: Int, isSelected: Boolean, cellHasFocus: Boolean,
+                ): java.awt.Component {
+                    val c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus) as JLabel
+                    c.text = "$value%"
+                    return c
+                }
+            }
+            addActionListener { refreshAllPreviews() }
         }
 
-        previewPanel = WidgetPreviewPanel().also {
-            it.alignmentX  = Component.LEFT_ALIGNMENT
-            it.border      = BorderFactory.createLineBorder(Color(128, 128, 128, 80), 1, true)
-            it.maximumSize = Dimension(PREVIEW_COL_W, 34)
+        previewPanel = WidgetPreviewPanel().apply {
+            alignmentX = Component.LEFT_ALIGNMENT
+        }
+        widgetPreviewContainer = PreviewFramePanel().apply {
+            alignmentX = Component.LEFT_ALIGNMENT
         }
 
-        return JPanel().apply {
+        previewThemeToggle = ToggleSwitch(PreviewDisplayTheme.lightPreview).apply {
+            addChangeListener {
+                PreviewDisplayTheme.lightPreview = isSelected
+                refreshAllPreviews()
+            }
+        }
+        previewDataToggle = ToggleSwitch(PreviewSampleData.previewUseExampleData).apply {
+            addChangeListener { onPreviewDataToggleChanged() }
+        }
+        val exampleLabel = JLabel(S.previewDataExample).apply {
+            cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+            addMouseListener(object : MouseAdapter() {
+                override fun mouseClicked(e: MouseEvent) {
+                    activateRandomExamplePreview()
+                }
+            })
+        }
+        val previewRow1 = JPanel(FlowLayout(FlowLayout.LEFT, 8, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.previewDataLive))
+            add(previewDataToggle!!)
+            add(exampleLabel)
+            add(Box.createHorizontalStrut(12))
+            add(JLabel(S.previewThemeDark))
+            add(previewThemeToggle!!)
+            add(JLabel(S.previewThemeLight))
+        }
+        val previewRow2 = JPanel(FlowLayout(FlowLayout.LEFT, 8, 4)).apply {
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(JLabel(S.popupPreviewScaleLabel))
+            add(popupPreviewScaleCombo!!)
+            add(JButton(S.previewRandomExampleBtn).apply {
+                addActionListener { activateRandomExamplePreview() }
+            })
+        }
+        val previewControls = JPanel().apply {
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            isOpaque = false
+            alignmentX = Component.LEFT_ALIGNMENT
+            add(previewRow1)
+            add(previewRow2)
+        }
+
+        val column = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
             border = JBUI.Borders.empty(0, 10, 0, 0)
-            preferredSize = Dimension(PREVIEW_COL_W, 0)
-            minimumSize   = Dimension(PREVIEW_COL_W, 0)
-            maximumSize   = Dimension(PREVIEW_COL_W, Int.MAX_VALUE)
+            maximumSize = Dimension(Short.MAX_VALUE.toInt(), Int.MAX_VALUE)
 
-            add(JLabel("Popup Preview").apply {
-                font = font.deriveFont(Font.BOLD, 11f)
+            add(JPanel(FlowLayout(FlowLayout.LEFT, 8, 0)).apply {
+                isOpaque = false
                 alignmentX = Component.LEFT_ALIGNMENT
-                border = JBUI.Borders.empty(2, 0, 3, 0)
+                border = JBUI.Borders.empty(0, 0, 4, 0)
+                add(JLabel(S.popupPreviewLabel).apply {
+                    font = font.deriveFont(Font.BOLD, 11f)
+                })
+                previewExampleChip = JLabel(S.previewExampleBadge).apply {
+                    font = font.deriveFont(Font.BOLD, 9f)
+                    foreground = Color.WHITE
+                    background = Color(0x3B, 0x82, 0xF6)
+                    isOpaque = true
+                    border = JBUI.Borders.empty(2, 6, 2, 6)
+                    isVisible = false
+                }
+                add(previewExampleChip!!)
             })
+            add(previewControls)
             add(popupPreviewContainer!!)
-            add(Box.createVerticalStrut(8))
-            add(JLabel("Widget Preview").apply {
+            add(JLabel(S.widgetPreviewLabel).apply {
                 font = font.deriveFont(Font.BOLD, 11f)
                 alignmentX = Component.LEFT_ALIGNMENT
-                border = JBUI.Borders.empty(2, 0, 3, 0)
+                border = JBUI.Borders.empty(8, 0, 4, 0)
             })
-            add(previewPanel!!)
+            add(widgetPreviewContainer!!)
+            addHierarchyListener { e ->
+                if (e.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L && isShowing) {
+                    refreshAllPreviews()
+                }
+            }
         }
+        return column
+    }
+
+    private fun previewScalePercent(): Int = popupPreviewScaleCombo?.selectedItem as? Int ?: 100
+
+    /** Example mode ON: new random demo data immediately (toggle, label, or Random example button). */
+    private fun activateRandomExamplePreview() {
+        if (suppressPreviewUpdates) return
+        PreviewSampleData.previewUseExampleData = true
+        PreviewSampleData.randomizeExample()
+        if (previewDataToggle?.isSelected != true) {
+            suppressPreviewUpdates = true
+            try {
+                previewDataToggle?.isSelected = true
+            } finally {
+                suppressPreviewUpdates = false
+            }
+        }
+        recreatePopupPreviewSurface()
+        refreshAllPreviews()
+    }
+
+    private fun onPreviewDataToggleChanged() {
+        if (suppressPreviewUpdates) return
+        if (previewDataToggle?.isSelected == true) {
+            activateRandomExamplePreview()
+            return
+        }
+        PreviewSampleData.previewUseExampleData = false
+        PreviewSampleData.clearForcedExample()
+        recreatePopupPreviewSurface()
+        refreshAllPreviews()
+    }
+
+    private fun recreatePopupPreviewSurface() {
+        popupPreviewAnimTimer?.stop()
+        settingsPopupSurface?.disposePreview()
+        settingsPopupSurface = null
+        previewSurfaceExampleMode = null
+    }
+
+    private fun refreshAllPreviews() {
+        previewExampleChip?.isVisible = PreviewSampleData.usesSampleData()
+        refreshPopupPreview()
+        refreshWidgetPreview()
+    }
+
+    private fun refreshPopupPreview() {
+        val data = PreviewSampleData.dataForSettingsPreview()
+        val history = PreviewSampleData.historyOverrideForSettingsPreview()
+        val light = PreviewDisplayTheme.lightPreview
+        val exampleMode = PreviewSampleData.previewUseExampleData
+        var surface = settingsPopupSurface
+        if (surface == null || previewSurfaceExampleMode != exampleMode) {
+            settingsPopupSurface?.disposePreview()
+            surface = SettingsPopupPreviewSurface(data, history, light).also {
+                settingsPopupSurface = it
+            }
+            previewSurfaceExampleMode = exampleMode
+        }
+        surface.setPreviewData(data, history)
+        surface.setPreviewTheme(light)
+        surface.prepareForAnimation()
+        paintPopupPreview(surface)
+        restartPopupPreviewAnimation()
+    }
+
+    private fun paintPopupPreview(surface: SettingsPopupPreviewSurface) {
+        val frame = popupPreviewContainer ?: return
+        val imagePanel = popupPreviewImage ?: return
+        val data = PreviewSampleData.dataForSettingsPreview()
+        val history = PreviewSampleData.historyOverrideForSettingsPreview()
+        surface.setPreviewData(data, history)
+        surface.setPreviewTheme(PreviewDisplayTheme.lightPreview)
+        val scale = previewScalePercent()
+        val ps = surface.preferredSize
+        surface.setSize(ps.width.coerceAtLeast(1), ps.height.coerceAtLeast(1))
+        imagePanel.setImage(renderPreviewBitmap(surface, scale, drawExampleBadge = false))
+        frame.mountPreview(imagePanel)
+        frame.revalidate()
+        frame.repaint()
+    }
+
+    private fun restartPopupPreviewAnimation() {
+        popupPreviewAnimTimer?.stop()
+        popupPreviewAnimTimer = Timer(16) {
+            val surface = settingsPopupSurface ?: return@Timer
+            surface.advanceAnimation()
+            paintPopupPreview(surface)
+        }
+        popupPreviewAnimTimer?.start()
+    }
+
+    private fun refreshWidgetPreview() {
+        val frame = widgetPreviewContainer ?: return
+        val imagePanel = widgetPreviewImage ?: return
+        val panel = previewPanel ?: return
+        val scale = previewScalePercent()
+        val logicalW = settingsPopupSurface?.preferredSize?.width
+            ?: ClaudePopupContent.POPUP_NATURAL_W
+        val s = ClaudeSettings.getInstance()
+        val logicalH = WidgetPreviewPanel.previewHeight(s)
+        val pad = PreviewFramePanel.HALO_PAD * 2
+        val frameSize = scaledPreviewSize(logicalW + pad, logicalH + pad, scale)
+        panel.preferredSize = Dimension(logicalW, logicalH)
+        panel.minimumSize = Dimension(logicalW, logicalH)
+        panel.maximumSize = Dimension(logicalW, logicalH)
+        imagePanel.setImage(renderWidgetPreviewBitmap(panel, scale))
+        frame.mountPreview(imagePanel, frameSize.width, alignContentRight = false)
+        frame.revalidate()
+        frame.repaint()
+    }
+
+    private fun syncLogoSettingsFromCombos() {
+        val s = ClaudeSettings.getInstance()
+        (logoRotSpeedCombo?.selectedItem      as? Float)?.let { s.logoRotSpeed      = it }
+        (logoBreatheAmpCombo?.selectedItem    as? Float)?.let { s.logoBreatheAmp    = it }
+        (logoBreatheSpeedCombo?.selectedItem  as? Float)?.let { s.logoBreatheSpeed  = it }
+        (logoGlitchFreqCombo?.selectedItem    as? Float)?.let { s.logoGlitchFreq    = it }
+        (logoNoiseCountCombo?.selectedItem    as? Int)?.let   { s.logoNoiseCount     = it }
+        (logoParticleCountCombo?.selectedItem as? Int)?.let   { s.logoParticleCount  = it }
+        (logoTrailLenCombo?.selectedItem      as? Int)?.let   { s.logoTrailLen       = it }
+        (logoOrbitSpeedCombo?.selectedItem    as? Float)?.let { s.logoOrbitSpeed     = it }
+        (logoMarbleCountCombo?.selectedItem   as? Int)?.let   { s.logoMarbleCount    = it }
+    }
+
+    private fun selectLogoComboValues(state: ClaudeSettings.State) {
+        logoRotSpeedCombo?.selectedItem      = LogoAnimPresets.nearest(LogoAnimPresets.ROT_SPEED, state.logoRotSpeed)
+        logoBreatheAmpCombo?.selectedItem    = LogoAnimPresets.nearest(LogoAnimPresets.BREATHE_AMP, state.logoBreatheAmp)
+        logoBreatheSpeedCombo?.selectedItem  = LogoAnimPresets.nearest(LogoAnimPresets.BREATHE_SPEED, state.logoBreatheSpeed)
+        logoGlitchFreqCombo?.selectedItem    = LogoAnimPresets.nearest(LogoAnimPresets.GLITCH_FREQ, state.logoGlitchFreq)
+        logoNoiseCountCombo?.selectedItem    = LogoAnimPresets.nearest(LogoAnimPresets.NOISE_COUNT, state.logoNoiseCount)
+        logoParticleCountCombo?.selectedItem = LogoAnimPresets.nearest(LogoAnimPresets.PARTICLE_COUNT, state.logoParticleCount)
+        logoTrailLenCombo?.selectedItem      = LogoAnimPresets.nearest(LogoAnimPresets.TRAIL_LEN, state.logoTrailLen)
+        logoOrbitSpeedCombo?.selectedItem    = LogoAnimPresets.nearest(LogoAnimPresets.ORBIT_SPEED, state.logoOrbitSpeed)
+        logoMarbleCountCombo?.selectedItem   = LogoAnimPresets.nearest(LogoAnimPresets.MARBLE_COUNT, state.logoMarbleCount)
     }
 
     private fun enforceThrOrder() {
@@ -609,7 +1016,7 @@ class ClaudeSettingsConfigurable : Configurable {
         if (low >= high) thresholdMidHighSpinner?.value = low + 1
     }
 
-    private fun rebuildElementList() {
+    private fun rebuildElementList(refreshPreviewAfter: Boolean = true) {
         val c  = elementListContainer ?: return
         val oc = overlayListContainer ?: return
         c.removeAll()
@@ -667,21 +1074,36 @@ class ClaudeSettingsConfigurable : Configurable {
                 isOpaque = false
                 add(JLabel(S.showTextLabel))
                 textFormatCombo?.let { add(it) }
-                add(Box.createHorizontalStrut(8))
+            }
+            addGridRow(oc, orow++, textT, textContent, null)
+            val fontRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
+                isOpaque = false
                 add(JLabel(S.statusTextFontSizeLabel))
                 statusTextFontSizeSpinner?.also { it.isEnabled = showStatusText; add(it) }
                 add(JLabel(S.pixelsUnit))
-                add(Box.createHorizontalStrut(8))
+            }
+            val spacer1 = JPanel().apply { isOpaque = false; preferredSize = Dimension(36, 20) }
+            addGridRow(oc, orow++, spacer1, fontRow, null, leftInset = 24)
+            val badgeRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
+                isOpaque = false
                 showPercentSignCheck?.let { add(it) }
                 add(Box.createHorizontalStrut(8))
                 badgeTransparentCheck?.let { add(it) }
             }
-            addGridRow(oc, orow, textT, textContent, null)
+            val spacer2 = JPanel().apply { isOpaque = false; preferredSize = Dimension(36, 20) }
+            addGridRow(oc, orow, spacer2, badgeRow, null, leftInset = 24)
         }
 
+        shrinkGridWidth(c)
+        shrinkGridWidth(oc)
         c.revalidate();  c.repaint()
         oc.revalidate(); oc.repaint()
-        updatePreview()
+        if (refreshPreviewAfter) updatePreview()
+    }
+
+    private fun shrinkGridWidth(grid: JPanel) {
+        val ps = grid.preferredSize
+        grid.maximumSize = Dimension(ps.width.coerceAtLeast(1), Int.MAX_VALUE)
     }
 
     private fun addGridRow(c: JPanel, row: Int, col0: JComponent, content: JComponent, buttons: JPanel?, leftInset: Int = 6) {
@@ -690,7 +1112,7 @@ class ClaudeSettingsConfigurable : Configurable {
             anchor = GridBagConstraints.WEST; insets = Insets(2, leftInset, 2, 4)
         })
         c.add(content, GridBagConstraints().apply {
-            gridx = 1; gridy = row; weightx = 1.0; fill = GridBagConstraints.HORIZONTAL
+            gridx = 1; gridy = row; weightx = 0.0; fill = GridBagConstraints.NONE
             anchor = GridBagConstraints.WEST; insets = Insets(2, 0, 2, 4)
         })
         val btn: JComponent = buttons ?: JPanel().apply { isOpaque = false; preferredSize = Dimension(68, 20) }
@@ -707,7 +1129,7 @@ class ClaudeSettingsConfigurable : Configurable {
             isOpaque = false
             alignmentX = Component.LEFT_ALIGNMENT
             maximumSize = Dimension(Int.MAX_VALUE, 26)
-            border = JBUI.Borders.empty(6, 6, 2, 6)
+            border = JBUI.Borders.empty(6, 0, 2, 0)
             add(label, GridBagConstraints().apply {
                 gridx = 0; gridy = 0; weightx = 0.0
                 anchor = GridBagConstraints.WEST; insets = Insets(0, 0, 0, 6)
@@ -719,6 +1141,7 @@ class ClaudeSettingsConfigurable : Configurable {
     }
 
     private fun updatePreview() {
+        if (suppressPreviewUpdates) return
         val s = ClaudeSettings.getInstance()
         colorLowPanel?.selectedColor?.let   { s.colorLow   = it }
         colorMidPanel?.selectedColor?.let   { s.colorMid   = it }
@@ -735,6 +1158,7 @@ class ClaudeSettingsConfigurable : Configurable {
         s.showStatusText = showStatusText
         s.showDot        = showDot
         s.showPopupDot   = showPopupDot
+        textFormatCombo?.selectedItem?.let { s.textFormat = it as StatusTextFormat }
         (ringStrokeSpinner?.value      as? Int)?.let { s.ringStroke      = it }
         (indicatorStrokeSpinner?.value as? Int)?.let { s.indicatorStroke = it }
         (barLengthSpinner?.value       as? Int)?.let { s.barLength       = it }
@@ -753,37 +1177,37 @@ class ClaudeSettingsConfigurable : Configurable {
         chartColor5hLeftPanel?.selectedColor?.let  { s.chartColor5hLeft  = it }
         chartColor7dUsagePanel?.selectedColor?.let { s.chartColor7dUsage = it }
         chartColor7dLeftPanel?.selectedColor?.let  { s.chartColor7dLeft  = it }
+        (chartTimeIntervalCombo?.selectedItem as? ChartTimeInterval)?.let { s.chartTimeInterval = it }
 
-        popupPreviewContainer?.revalidate()
-        previewPanel?.refresh()
+        refreshAllPreviews()
+        ClaudeApiService.getInstance().notifyListeners()
     }
 
     // ─────────────── Logo Animation helpers ───────────────
 
-    private fun resetLogoAnimToDefaults() {
-        logoRotSpeedSpinner?.value      = 0.06
-        logoBreatheAmpSpinner?.value    = 0.26
-        logoBreatheSpeedSpinner?.value  = 1.15
-        logoOrbitSpeedSpinner?.value    = 2.6
-        logoGlitchFreqSpinner?.value    = 0.12
-        logoNoiseCountSpinner?.value    = 14
-        logoParticleCountSpinner?.value = 5
-        logoTrailLenSpinner?.value      = 5
-        logoMarbleCountSpinner?.value   = 3
-        updateLogoPreview()
+    private fun resetAllSettingsToDefaults() {
+        val preservedKey = String(apiKeyField?.password ?: CharArray(0))
+        suppressPreviewUpdates = true
+        recreatePopupPreviewSurface()
+        try {
+            ClaudeSettings.getInstance().loadState(
+                ClaudeSettings.defaultState().copy(apiKey = preservedKey),
+            )
+            PreviewSampleData.clearForcedExample()
+            PreviewSampleData.previewUseExampleData = false
+            previewDataToggle?.isSelected = false
+            resetUiFromSettings()
+        } finally {
+            suppressPreviewUpdates = false
+            refreshAllPreviews()
+            ClaudeApiService.getInstance().notifyListeners()
+        }
     }
 
-    private fun updateLogoPreview() {
-        val lp = logoPreviewPanel ?: return
-        lp.rotSpeed      = (logoRotSpeedSpinner?.value      as? Double)?.toFloat() ?: lp.rotSpeed
-        lp.breatheAmp    = (logoBreatheAmpSpinner?.value    as? Double)?.toFloat() ?: lp.breatheAmp
-        lp.breatheSpeed  = (logoBreatheSpeedSpinner?.value  as? Double)?.toFloat() ?: lp.breatheSpeed
-        lp.glitchFreq    = (logoGlitchFreqSpinner?.value    as? Double)?.toFloat() ?: lp.glitchFreq
-        lp.noiseCount    = (logoNoiseCountSpinner?.value    as? Int)               ?: lp.noiseCount
-        lp.particleCount = (logoParticleCountSpinner?.value as? Int)               ?: lp.particleCount
-        lp.trailLen      = (logoTrailLenSpinner?.value      as? Int)               ?: lp.trailLen
-        lp.orbitSpeed    = (logoOrbitSpeedSpinner?.value    as? Double)?.toFloat() ?: lp.orbitSpeed
-        lp.marbleCount   = (logoMarbleCountSpinner?.value   as? Int)               ?: lp.marbleCount
+    private fun resetLogoAnimToDefaults() {
+        selectLogoComboValues(ClaudeSettings.defaultState())
+        syncLogoSettingsFromCombos()
+        refreshAllPreviews()
     }
 
     // ─────────────── Status section ───────────────
@@ -827,66 +1251,72 @@ class ClaudeSettingsConfigurable : Configurable {
     // ─────────────── Configurable lifecycle ───────────────
 
     override fun isModified(): Boolean {
-        val s = ClaudeSettings.getInstance()
-        return String(apiKeyField!!.password) != s.apiKey
-            || accountLabelField!!.text != s.accountLabel
-            || refreshSpinner!!.value != s.refreshIntervalSeconds
-            || langCombo!!.selectedItem as Language != s.language
-            || notify5hSpinner!!.value as Int != s.notifyThreshold5h
-            || notify7dSpinner!!.value as Int != s.notifyThreshold7d
-            || textFormatCombo!!.selectedItem as StatusTextFormat != s.textFormat
-            || (thresholdLowMidSpinner?.value  as? Int) != s.thresholdLowMid
-            || (thresholdMidHighSpinner?.value as? Int) != s.thresholdMidHigh
-            || showRing5h    != s.showRing5h
-            || showRing7d    != s.showRing7d
-            || showBar5h     != s.showBar5h
-            || showBar7d     != s.showBar7d
-            || showStatusText != s.showStatusText
-            || showDot       != s.showDot
-            || showPopupDot  != s.showPopupDot
-            || barsAsRings   != s.barsAsRings
-            || elementRows   != s.elementOrder
-            || colorLowPanel?.selectedColor  != s.colorLow
-            || colorMidPanel?.selectedColor  != s.colorMid
-            || colorHighPanel?.selectedColor != s.colorHigh
-            || (chartHeightSpinner?.value as? Int) != s.chartHeight
-            || (ringStrokeSpinner?.value as? Int) != s.ringStroke
-            || (indicatorStrokeSpinner?.value as? Int) != s.indicatorStroke
-            || colorErrorPanel?.selectedColor != s.colorError
-            || colorIdlePanel?.selectedColor  != s.colorIdle
-            || (barLengthSpinner?.value as? Int) != s.barLength
-            || (barThicknessSpinner?.value as? Int) != s.barThickness
-            || (statusTextFontSizeSpinner?.value as? Int) != s.statusTextFontSize
-            || showPercentSignCheck?.isSelected != s.showPercentSign
-            || badgeTransparentCheck?.isSelected != s.badgeTransparent
-            || (elementSpacingSpinner?.value as? Int) != s.elementSpacing
-            || (logoRotSpeedSpinner?.value      as? Double)?.toFloat() != s.logoRotSpeed
-            || (logoBreatheAmpSpinner?.value    as? Double)?.toFloat() != s.logoBreatheAmp
-            || (logoBreatheSpeedSpinner?.value  as? Double)?.toFloat() != s.logoBreatheSpeed
-            || (logoGlitchFreqSpinner?.value    as? Double)?.toFloat() != s.logoGlitchFreq
-            || (logoNoiseCountSpinner?.value    as? Int)               != s.logoNoiseCount
-            || (logoParticleCountSpinner?.value as? Int)               != s.logoParticleCount
-            || (logoTrailLenSpinner?.value      as? Int)               != s.logoTrailLen
-            || (logoOrbitSpeedSpinner?.value    as? Double)?.toFloat() != s.logoOrbitSpeed
-            || (logoMarbleCountSpinner?.value   as? Int)               != s.logoMarbleCount
-            || (popupHideDelaySpinner?.value    as? Int)               != s.popupHideDelayMs
-            || chartTimeIntervalCombo?.selectedItem as? ChartTimeInterval != s.chartTimeInterval
-            || showChartToggle?.isSelected        != s.showChart
-            || chartShow5hUsageToggle?.isSelected != s.chartShow5hUsage
-            || chartShow5hLeftToggle?.isSelected  != s.chartShow5hLeft
-            || chartShow7dUsageToggle?.isSelected != s.chartShow7dUsage
-            || chartShow7dLeftToggle?.isSelected  != s.chartShow7dLeft
-            || chartColor5hUsagePanel?.selectedColor != s.chartColor5hUsage
-            || chartColor5hLeftPanel?.selectedColor  != s.chartColor5hLeft
-            || chartColor7dUsagePanel?.selectedColor != s.chartColor7dUsage
-            || chartColor7dLeftPanel?.selectedColor  != s.chartColor7dLeft
+        // Compare UI to the snapshot from when the dialog opened — not to live settings,
+        // because updatePreview() writes into settings while the panel is open.
+        val base = originalState ?: return false
+        return String(apiKeyField!!.password) != base.apiKey
+            || accountLabelField!!.text.trim() != base.accountLabel
+            || refreshSpinner!!.value != base.refreshIntervalSeconds
+            || langCombo!!.selectedItem as Language != Language.entries.find { it.name == base.language }
+            || notify5hSpinner!!.value as Int != base.notifyThreshold5h
+            || notify7dSpinner!!.value as Int != base.notifyThreshold7d
+            || textFormatCombo!!.selectedItem as StatusTextFormat != StatusTextFormat.entries.find { it.name == base.textFormat }
+            || (thresholdLowMidSpinner?.value  as? Int) != base.thresholdLowMid
+            || (thresholdMidHighSpinner?.value as? Int) != base.thresholdMidHigh
+            || showRing5h    != base.showRing5h
+            || showRing7d    != base.showRing7d
+            || showBar5h     != base.showBar5h
+            || showBar7d     != base.showBar7d
+            || showStatusText != base.showStatusText
+            || showDot       != base.showDot
+            || showPopupDot  != base.showPopupDot
+            || barsAsRings   != base.barsAsRings
+            || elementRows.joinToString(",") != base.elementOrder
+            || colorRgb(colorLowPanel)   != base.colorLow
+            || colorRgb(colorMidPanel)   != base.colorMid
+            || colorRgb(colorHighPanel)  != base.colorHigh
+            || (chartHeightSpinner?.value as? Int) != base.chartHeight
+            || (ringStrokeSpinner?.value as? Int) != base.ringStroke
+            || (indicatorStrokeSpinner?.value as? Int) != base.indicatorStroke
+            || colorRgb(colorErrorPanel) != base.colorError
+            || colorRgb(colorIdlePanel)  != base.colorIdle
+            || (barLengthSpinner?.value as? Int) != base.barLength
+            || (barThicknessSpinner?.value as? Int) != base.barThickness
+            || (statusTextFontSizeSpinner?.value as? Int) != base.statusTextFontSize
+            || showPercentSignCheck?.isSelected != base.showPercentSign
+            || badgeTransparentCheck?.isSelected != base.badgeTransparent
+            || (elementSpacingSpinner?.value as? Int) != base.elementSpacing
+            || (logoRotSpeedCombo?.selectedItem      as? Float) != base.logoRotSpeed
+            || (logoBreatheAmpCombo?.selectedItem    as? Float) != base.logoBreatheAmp
+            || (logoBreatheSpeedCombo?.selectedItem  as? Float) != base.logoBreatheSpeed
+            || (logoGlitchFreqCombo?.selectedItem    as? Float) != base.logoGlitchFreq
+            || (logoNoiseCountCombo?.selectedItem    as? Int)   != base.logoNoiseCount
+            || (logoParticleCountCombo?.selectedItem as? Int)   != base.logoParticleCount
+            || (logoTrailLenCombo?.selectedItem      as? Int)   != base.logoTrailLen
+            || (logoOrbitSpeedCombo?.selectedItem    as? Float) != base.logoOrbitSpeed
+            || (logoMarbleCountCombo?.selectedItem   as? Int)   != base.logoMarbleCount
+            || (popupHideDelaySpinner?.value    as? Int)               != base.popupHideDelayMs
+            || chartTimeIntervalCombo?.selectedItem as? ChartTimeInterval != ChartTimeInterval.entries.find { it.name == base.chartTimeInterval }
+            || showChartToggle?.isSelected        != base.showChart
+            || chartShow5hUsageToggle?.isSelected != base.chartShow5hUsage
+            || chartShow5hLeftToggle?.isSelected  != base.chartShow5hLeft
+            || chartShow7dUsageToggle?.isSelected != base.chartShow7dUsage
+            || chartShow7dLeftToggle?.isSelected  != base.chartShow7dLeft
+            || colorRgb(chartColor5hUsagePanel) != base.chartColor5hUsage
+            || colorRgb(chartColor5hLeftPanel)  != base.chartColor5hLeft
+            || colorRgb(chartColor7dUsagePanel) != base.chartColor7dUsage
+            || colorRgb(chartColor7dLeftPanel)  != base.chartColor7dLeft
     }
+
+    private fun colorRgb(panel: ColorPanel?): Int? =
+        panel?.selectedColor?.rgb?.and(0xFFFFFF)
 
     override fun apply() {
         wasApplied = true
+        updatePreview()
         val s = ClaudeSettings.getInstance()
         s.apiKey                 = String(apiKeyField!!.password)
-        s.accountLabel           = accountLabelField!!.text.trim()
+        s.accountLabel           = accountLabelField!!.text.trim().take(ACCOUNT_LABEL_MAX_LENGTH)
         s.refreshIntervalSeconds = refreshSpinner!!.value as Int
         s.language               = langCombo!!.selectedItem as Language
         s.notifyThreshold5h      = notify5hSpinner!!.value as Int
@@ -917,15 +1347,7 @@ class ClaudeSettingsConfigurable : Configurable {
         showPercentSignCheck?.let { s.showPercentSign = it.isSelected }
         badgeTransparentCheck?.let { s.badgeTransparent = it.isSelected }
         (elementSpacingSpinner?.value as? Int)?.let { s.elementSpacing = it }
-        (logoRotSpeedSpinner?.value      as? Double)?.toFloat()?.let { s.logoRotSpeed      = it }
-        (logoBreatheAmpSpinner?.value    as? Double)?.toFloat()?.let { s.logoBreatheAmp    = it }
-        (logoBreatheSpeedSpinner?.value  as? Double)?.toFloat()?.let { s.logoBreatheSpeed  = it }
-        (logoGlitchFreqSpinner?.value    as? Double)?.toFloat()?.let { s.logoGlitchFreq    = it }
-        (logoNoiseCountSpinner?.value    as? Int)              ?.let { s.logoNoiseCount     = it }
-        (logoParticleCountSpinner?.value as? Int)              ?.let { s.logoParticleCount  = it }
-        (logoTrailLenSpinner?.value      as? Int)              ?.let { s.logoTrailLen       = it }
-        (logoOrbitSpeedSpinner?.value    as? Double)?.toFloat()?.let { s.logoOrbitSpeed     = it }
-        (logoMarbleCountSpinner?.value   as? Int)              ?.let { s.logoMarbleCount    = it }
+        syncLogoSettingsFromCombos()
         (popupHideDelaySpinner?.value    as? Int)              ?.let { s.popupHideDelayMs   = it }
         (chartTimeIntervalCombo?.selectedItem as? ChartTimeInterval)?.let { s.chartTimeInterval = it }
         showChartToggle?.let        { s.showChart        = it.isSelected }
@@ -938,9 +1360,22 @@ class ClaudeSettingsConfigurable : Configurable {
         chartColor7dUsagePanel?.selectedColor?.let { s.chartColor7dUsage = it }
         chartColor7dLeftPanel?.selectedColor?.let  { s.chartColor7dLeft  = it }
         ClaudeApiService.getInstance().startPolling()
+        ClaudeStatusBarWidget.dismissHoverPopups()
+        ClaudeApiService.getInstance().notifyListeners()
     }
 
     override fun reset() {
+        suppressPreviewUpdates = true
+        popupPreviewAnimTimer?.stop()
+        try {
+            resetUiFromSettings()
+        } finally {
+            suppressPreviewUpdates = false
+            refreshAllPreviews()
+        }
+    }
+
+    private fun resetUiFromSettings() {
         val s = ClaudeSettings.getInstance()
         apiKeyField?.text             = s.apiKey
         accountLabelField?.text       = s.accountLabel
@@ -980,15 +1415,7 @@ class ClaudeSettingsConfigurable : Configurable {
         showDotToggle?.isSelected             = showDot
         showPopupDotToggle?.isSelected        = showPopupDot
         barsAsRingsToggle?.isSelected         = barsAsRings
-        logoRotSpeedSpinner?.value            = s.logoRotSpeed.toDouble()
-        logoBreatheAmpSpinner?.value          = s.logoBreatheAmp.toDouble()
-        logoBreatheSpeedSpinner?.value        = s.logoBreatheSpeed.toDouble()
-        logoGlitchFreqSpinner?.value          = s.logoGlitchFreq.toDouble()
-        logoNoiseCountSpinner?.value          = s.logoNoiseCount
-        logoParticleCountSpinner?.value       = s.logoParticleCount
-        logoTrailLenSpinner?.value            = s.logoTrailLen
-        logoOrbitSpeedSpinner?.value          = s.logoOrbitSpeed.toDouble()
-        logoMarbleCountSpinner?.value         = s.logoMarbleCount
+        selectLogoComboValues(s.getState())
         popupHideDelaySpinner?.value          = s.popupHideDelayMs
         chartTimeIntervalCombo?.selectedItem  = s.chartTimeInterval
         showChartToggle?.isSelected        = s.showChart
@@ -1000,11 +1427,10 @@ class ClaudeSettingsConfigurable : Configurable {
         chartColor5hLeftPanel?.selectedColor  = s.chartColor5hLeft
         chartColor7dUsagePanel?.selectedColor = s.chartColor7dUsage
         chartColor7dLeftPanel?.selectedColor  = s.chartColor7dLeft
-        rebuildElementList()
+        rebuildElementList(refreshPreviewAfter = false)
         textFormatCombo?.isEnabled          = showStatusText
         statusTextFontSizeSpinner?.isEnabled = showStatusText
         showPercentSignCheck?.isEnabled      = showStatusText
-        updateLogoPreview()
     }
 
     override fun disposeUIResources() {
@@ -1014,7 +1440,19 @@ class ClaudeSettingsConfigurable : Configurable {
         originalState = null
         statusUpdateListener?.let { ClaudeApiService.getInstance().removeListener(it) }
         statusUpdateListener = null
+        popupPreviewAnimTimer?.stop()
+        popupPreviewAnimTimer = null
+        settingsPopupSurface?.disposePreview()
+        settingsPopupSurface = null
+        previewSurfaceExampleMode = null
+        popupPreviewImage = null
+        widgetPreviewImage = null
         popupPreviewContainer = null
+        widgetPreviewContainer = null
+        popupPreviewScaleCombo = null
+        previewThemeToggle = null
+        previewDataToggle = null
+        previewExampleChip = null
         panel = null; apiKeyField = null; accountLabelField = null; refreshSpinner = null
         langCombo = null; notify5hSpinner = null; notify7dSpinner = null; statusLabel = null
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null
@@ -1025,10 +1463,11 @@ class ClaudeSettingsConfigurable : Configurable {
         showTextToggle = null; showDotToggle = null; showPopupDotToggle = null; barsAsRingsToggle = null
         barLengthSpinner = null; barThicknessSpinner = null; statusTextFontSizeSpinner = null
         showPercentSignCheck = null; badgeTransparentCheck = null; elementSpacingSpinner = null
-        logoRotSpeedSpinner = null; logoBreatheAmpSpinner = null; logoBreatheSpeedSpinner = null
-        logoGlitchFreqSpinner = null; logoNoiseCountSpinner = null; logoParticleCountSpinner = null
-        logoTrailLenSpinner = null; logoOrbitSpeedSpinner = null; logoPreviewPanel = null
-        logoMarbleCountSpinner = null; popupHideDelaySpinner = null; chartTimeIntervalCombo = null
+        logoRotSpeedCombo = null; logoBreatheAmpCombo = null; logoBreatheSpeedCombo = null
+        logoGlitchFreqCombo = null; logoNoiseCountCombo = null; logoParticleCountCombo = null
+        logoTrailLenCombo = null; logoOrbitSpeedCombo = null; logoMarbleCountCombo = null
+        previewSurfaceExampleMode = null
+        popupHideDelaySpinner = null; chartTimeIntervalCombo = null
         showChartToggle = null; chartShow5hUsageToggle = null; chartShow5hLeftToggle = null
         chartShow7dUsageToggle = null; chartShow7dLeftToggle = null
         chartColor5hUsagePanel = null; chartColor5hLeftPanel = null

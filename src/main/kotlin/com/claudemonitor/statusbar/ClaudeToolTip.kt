@@ -5,7 +5,10 @@ import com.claudemonitor.services.ClaudeApiService
 import com.claudemonitor.services.HistoryPoint
 import com.claudemonitor.settings.ChartTimeInterval
 import com.claudemonitor.settings.ClaudeSettings
+import com.claudemonitor.settings.PreviewDisplayTheme
 import com.claudemonitor.settings.S
+import com.claudemonitor.settings.previewLabelForeground
+import com.claudemonitor.settings.previewThemeColor
 import com.intellij.ide.BrowserUtil
 import com.intellij.ui.JBColor
 import com.intellij.util.ui.JBUI
@@ -17,14 +20,98 @@ import java.time.Instant
 import javax.swing.JPanel
 import javax.swing.Timer
 
-internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(BorderLayout()) {
+internal class ClaudePopupContent(
+    data: TokenUsageData,
+    historyOverride: List<HistoryPoint>? = null,
+    /** Non-null in settings preview: fixed light (true) or dark (false) palette. */
+    private var settingsPreviewLight: Boolean? = null,
+    /** Repaints settings preview wrapper (logo animation); must not paint this panel on-screen. */
+    private val onPreviewFrame: (() -> Unit)? = null,
+) : JPanel(BorderLayout()) {
+
+    companion object {
+        /** Fixed content width (rings/bars); horizontal insets are 14+14. */
+        const val POPUP_CONTENT_W = 310
+        const val POPUP_NATURAL_W = POPUP_CONTENT_W + 28
+    }
+
+    private val contentPanel = ContentPanel(data, historyOverride, settingsPreviewLight, onPreviewFrame)
 
     init {
         isOpaque = false
-        add(ContentPanel(data), BorderLayout.CENTER)
+        add(contentPanel, BorderLayout.CENTER)
     }
 
-    private class ContentPanel(private val data: TokenUsageData) : JPanel() {
+    /** Updates settings preview without recreating the panel (Live ↔ Example). */
+    fun updatePreviewData(data: TokenUsageData, historyOverride: List<HistoryPoint>?) {
+        contentPanel.updatePreviewData(data, historyOverride)
+    }
+
+    fun updatePreviewTheme(light: Boolean) {
+        settingsPreviewLight = light
+        contentPanel.updatePreviewTheme(light)
+    }
+
+    /** Starts logo animation for off-screen settings preview (no component hierarchy). */
+    fun prepareForSettingsPreview() = contentPanel.prepareForSettingsPreview()
+
+    fun disposeSettingsPreview() = contentPanel.disposeSettingsPreview()
+
+    internal class ContentPanel(
+        private var data: TokenUsageData,
+        private var historyOverride: List<HistoryPoint>?,
+        private var settingsPreviewLight: Boolean? = null,
+        private val onPreviewFrame: (() -> Unit)? = null,
+    ) : JPanel() {
+
+        private fun chartHistory(): List<HistoryPoint> =
+            historyOverride ?: ClaudeApiService.getInstance().history
+
+        fun setPreviewData(data: TokenUsageData, historyOverride: List<HistoryPoint>?) {
+            this.data = data
+            this.historyOverride = historyOverride
+            revalidate()
+        }
+
+        fun updatePreviewData(data: TokenUsageData, historyOverride: List<HistoryPoint>?) {
+            setPreviewData(data, historyOverride)
+            if (onPreviewFrame != null) {
+                onPreviewFrame.invoke()
+            } else if (isDisplayable) {
+                revalidate()
+                repaint()
+            }
+        }
+
+        fun updatePreviewTheme(light: Boolean) {
+            settingsPreviewLight = light
+            if (onPreviewFrame != null) {
+                onPreviewFrame.invoke()
+            } else if (isDisplayable) {
+                repaint()
+            }
+        }
+
+        fun prepareForSettingsPreview() {
+            if (settingsPreviewLight == null) return
+            anim = 1f
+            dotPhase = 0f
+            logoAngle = 0f
+            noiseFrame = 0
+            // Settings preview animates via ClaudeSettingsConfigurable's timer only (advanceSettingsPreviewAnimation).
+            ticker.stop()
+        }
+
+        fun disposeSettingsPreview() {
+            if (settingsPreviewLight != null) ticker.stop()
+        }
+
+        fun advanceSettingsPreviewAnimation() {
+            if (settingsPreviewLight == null) return
+            anim = 1f
+            logoAngle = (logoAngle + ClaudeSettings.getInstance().logoRotSpeed) % (2f * Math.PI.toFloat())
+            noiseFrame++
+        }
 
         companion object {
             private const val POPUP_RING_D        = 80
@@ -34,7 +121,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             private const val POPUP_RING_SIDE_D    = 57
             private const val POPUP_SIDE_RING_STROKE = 10f
             private const val RING_SIDE_W          = POPUP_RING_SIDE_D + 8  // 65
-            private const val CONTENT_W            = 310
+            private const val CONTENT_W            = ClaudePopupContent.POPUP_CONTENT_W
             private const val LOGO_D               = 32
             private const val LOGO_GAP             = 8
             private const val DONATE_URL           = "https://buymeacoffee.com/nikolenkote"
@@ -60,15 +147,21 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 anim = (anim + 0.055f).coerceAtMost(1f)
                 dirty = true
             }
-            val fetching = ClaudeApiService.getInstance().isFetching
+            val fetching = settingsPreviewLight == null && ClaudeApiService.getInstance().isFetching
             dotPhase = (dotPhase + if (fetching) 0.08f else 0.02f) % (2f * Math.PI.toFloat())
             dirty = true
             logoAngle = (logoAngle + ClaudeSettings.getInstance().logoRotSpeed) % (2f * Math.PI.toFloat())
             noiseFrame++
-            if (dirty) repaint()
+            if (dirty) {
+                if (onPreviewFrame != null) onPreviewFrame.invoke()
+                else repaint()
+            }
         }
         private val dataListener: () -> Unit = {
-            javax.swing.SwingUtilities.invokeLater { repaint() }
+            javax.swing.SwingUtilities.invokeLater {
+                revalidate()
+                repaint()
+            }
         }
 
         init {
@@ -91,6 +184,14 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
         override fun addNotify() {
             super.addNotify()
+            if (settingsPreviewLight != null) {
+                anim = 1f
+                dotPhase = 0f
+                logoAngle = 0f
+                noiseFrame = 0
+                ticker.restart()
+                return
+            }
             anim = 0f
             dotPhase = 0f
             logoAngle = 0f
@@ -102,7 +203,9 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
         override fun removeNotify() {
             super.removeNotify()
             ticker.stop()
-            ClaudeApiService.getInstance().removeListener(dataListener)
+            if (settingsPreviewLight == null) {
+                ClaudeApiService.getInstance().removeListener(dataListener)
+            }
         }
 
         override fun getPreferredSize(): Dimension {
@@ -136,15 +239,15 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
             // Error state
             if (data.error != null) {
-                h += fm(base.deriveFont(Font.BOLD, 11f)).height + 8
+                h += coffeeRowHeight(fm(base.deriveFont(Font.BOLD, 11f)), fm(emojiFont))
                 if (data.connectionType == "Claude.ai Pro")
-                    h += fm(base.deriveFont(Font.PLAIN, 10f)).height
+                    h += fm(base.deriveFont(Font.PLAIN, 10f)).height + 4
                 return h
             }
 
             // No data yet
             if (!hasData) {
-                h += fm(base.deriveFont(Font.PLAIN, 11f)).height
+                h += coffeeRowHeight(fm(base.deriveFont(Font.PLAIN, 11f)), fm(emojiFont))
                 return h
             }
 
@@ -178,8 +281,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             }
 
             // Sparkline chart + always-visible coffee button
-            val allHist = ClaudeApiService.getInstance().history
-            val hist = filterHistByInterval(allHist, s)
+            val hist = filterHistByInterval(chartHistory(), s)
             val emojiFm = fm(emojiFont)
             val coffeeH = emojiFm.height + 6
             if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3 && s.showChart) {
@@ -203,9 +305,14 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
 
             val ins  = insets
-            val fg   = UIUtil.getLabelForeground()
-            val dim  = JBColor(Color(0x787878), Color(0xA0A0A0))
-            val sep  = JBColor(Color(0xD0D0D0), Color(0x454545))
+            coffeeBounds = null
+            settingsPreviewLight?.let { light ->
+                g2.color = if (light) PreviewDisplayTheme.popupBackground() else Color(0x2B2B2B)
+                g2.fillRect(0, 0, width, height)
+            }
+            val fg   = previewLabelForeground(settingsPreviewLight)
+            val dim  = previewThemeColor(settingsPreviewLight, Color(0x787878), Color(0xA0A0A0))
+            val sep  = previewThemeColor(settingsPreviewLight, Color(0xD0D0D0), Color(0x454545))
             val base = monoFont
             val s    = ClaudeSettings.getInstance()
 
@@ -222,7 +329,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             )
             g2.font = monoFont
             val monoFm = g2.fontMetrics
-            g2.color = JBColor(Color(0x2D2D2D), Color(0xCCCCCC))
+            g2.color = previewThemeColor(settingsPreviewLight, Color(0x2D2D2D), Color(0xCCCCCC))
             val pluginTitle = "Claude Token Monitor"
             val titleTx = ins.left + LOGO_D + 10
             val titleTy = y + (LOGO_D - monoFm.height) / 2 + monoFm.ascent
@@ -264,17 +371,16 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
             // Error state
             if (data.error != null) {
                 val isOAuth = data.connectionType == "Claude.ai Pro"
-                val errorText = if (isOAuth) S.popupOAuthExpiredError else data.error
-                g2.font = base.deriveFont(Font.BOLD, 11f)
-                val errFm = g2.fontMetrics
-                g2.color = Color(0xEF4444)
-                g2.drawString(errorText, ins.left, y + errFm.ascent)
-                y += errFm.height + 8
+                val errorText = if (isOAuth) S.popupOAuthExpiredError else (data.error ?: "")
+                y = drawCoffeeRow(
+                    g2, ins, width, y, errorText,
+                    base.deriveFont(Font.BOLD, 11f), Color(0xEF4444),
+                )
                 if (isOAuth) {
                     g2.font = base.deriveFont(Font.PLAIN, 10f)
                     val hintFm = g2.fontMetrics
                     g2.color = dim
-                    g2.drawString(S.popupLoginHint, ins.left, y + hintFm.ascent)
+                    g2.drawString(S.popupLoginHint, ins.left, y + 4 + hintFm.ascent)
                 }
                 g2.dispose()
                 return
@@ -364,32 +470,29 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     }
                 }
                 else -> {
-                    g2.font = base.deriveFont(Font.PLAIN, 11f)
-                    val fm = g2.fontMetrics
-                    g2.color = dim
-                    g2.drawString(S.waitingForData, ins.left, y + fm.ascent)
-                    y += fm.height
+                    y = drawCoffeeRow(
+                        g2, ins, width, y, S.waitingForData,
+                        base.deriveFont(Font.PLAIN, 11f), dim,
+                    )
                 }
             }
 
             // Sparkline chart
-            val allHist = ClaudeApiService.getInstance().history
-            val hist = filterHistByInterval(allHist, s)
-
-            // Coffee button metrics — hoisted so button is always visible regardless of chart state
-            val btnText = S.coffeeLink
-            val btnPadX = 8
-            val btnPadY = 3
-            val btnEFm  = g2.getFontMetrics(emojiFont)
-            val btnW    = btnEFm.stringWidth(btnText) + btnPadX * 2
-            val btnH    = btnEFm.height + btnPadY * 2
+            val hist = filterHistByInterval(chartHistory(), s)
 
             if ((data.isUnified || data.tokensRemaining >= 0) && hist.size >= 3 && s.showChart) {
+                val btnText = S.coffeeLink
+                val btnPadX = 8
+                val btnPadY = 3
+                val btnEFm  = g2.getFontMetrics(emojiFont)
+                val btnW    = btnEFm.stringWidth(btnText) + btnPadX * 2
+                val btnH    = btnEFm.height + btnPadY * 2
                 val chartH  = s.chartHeight
                 val chartX  = ins.left
                 val chartW  = width - ins.left - ins.right
                 val marginL = 20
-                val marginR = 32
+                // Settings preview: symmetric chart padding (live popup keeps wider right margin for % labels)
+                val marginR = if (settingsPreviewLight != null) 20 else 32
 
                 y += 6
                 g2.color = sep
@@ -397,7 +500,11 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 g2.drawLine(chartX, y, chartX + chartW, y)
                 y += 6
 
-                g2.color = JBColor(Color(0xF2F2F2), Color(0x252525))
+                g2.color = previewThemeColor(
+                    settingsPreviewLight,
+                    PreviewDisplayTheme.chartBackground(),
+                    Color(0x252525),
+                )
                 g2.fillRoundRect(chartX, y, chartW, chartH, 4, 4)
 
                 val chartPlotX = chartX + marginL
@@ -406,13 +513,13 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                     0f, floatArrayOf(3f, 3f), 0f)
                 g2.stroke = gridStroke
                 // Horizontal grid lines
-                g2.color = JBColor(Color(0, 0, 0, 35), Color(255, 255, 255, 40))
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0, 0, 0, 35), Color(255, 255, 255, 40))
                 for (pct in listOf(0.25f, 0.5f, 0.75f)) {
                     val gy = y + chartH - (pct * (chartH - 2)).toInt()
                     g2.drawLine(chartPlotX, gy, chartPlotX + chartPlotW, gy)
                 }
                 // Vertical grid lines
-                g2.color = JBColor(Color(0, 0, 0, 25), Color(255, 255, 255, 30))
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0, 0, 0, 25), Color(255, 255, 255, 30))
                 for (pct in listOf(0.25f, 0.5f, 0.75f)) {
                     val gx = chartPlotX + (pct * chartPlotW).toInt()
                     g2.drawLine(gx, y, gx, y + chartH)
@@ -522,27 +629,80 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 // Donate button — right side of legend row, vertically centered
                 val btnX    = chartX + chartW - btnW
                 val btnYTop = y + (legendRowH - btnH) / 2
-                g2.color = JBColor(Color(0xFEF3C7), Color(0x2D1F00))
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
                 g2.fillRoundRect(btnX, btnYTop, btnW, btnH, 6, 6)
                 g2.font  = emojiFont
-                g2.color = JBColor(Color(0xD97706), Color(0xF59E0B))
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
                 g2.drawString(btnText, btnX + btnPadX, btnYTop + btnPadY + btnEFm.ascent)
                 coffeeBounds = Rectangle(btnX, btnYTop, btnW, btnH)
-            } else {
-                // No chart — coffee button standalone at bottom
-                y += 6
-                val chartX = ins.left
-                val chartW = width - ins.left - ins.right
-                val btnX   = chartX + chartW - btnW
-                g2.color = JBColor(Color(0xFEF3C7), Color(0x2D1F00))
-                g2.fillRoundRect(btnX, y, btnW, btnH, 6, 6)
-                g2.font  = emojiFont
-                g2.color = JBColor(Color(0xD97706), Color(0xF59E0B))
-                g2.drawString(btnText, btnX + btnPadX, y + btnPadY + btnEFm.ascent)
-                coffeeBounds = Rectangle(btnX, y, btnW, btnH)
+            } else if (coffeeBounds == null) {
+                drawCoffeeButton(g2, ins, width, y)
             }
 
             g2.dispose()
+        }
+
+        private fun coffeeRowHeight(leftFm: java.awt.FontMetrics, emojiFm: java.awt.FontMetrics): Int {
+            val btnH = emojiFm.height + 6
+            return maxOf(leftFm.height, btnH)
+        }
+
+        /** Left label + coffee button on one row; returns y below the row. */
+        private fun drawCoffeeRow(
+            g2: Graphics2D,
+            ins: java.awt.Insets,
+            panelWidth: Int,
+            y: Int,
+            leftText: String,
+            leftFont: Font,
+            leftColor: Color,
+        ): Int {
+            val chartX = ins.left
+            val chartW = panelWidth - ins.left - ins.right
+            val btnText = S.coffeeLink
+            val btnPadX = 8
+            val btnPadY = 3
+            g2.font = emojiFont
+            val btnEFm = g2.fontMetrics
+            val btnW = btnEFm.stringWidth(btnText) + btnPadX * 2
+            val btnH = btnEFm.height + btnPadY * 2
+            g2.font = leftFont
+            val textFm = g2.fontMetrics
+            val rowH = maxOf(textFm.height, btnH)
+            val rowTop = y
+            val btnX = chartX + chartW - btnW
+            val btnY = rowTop + (rowH - btnH) / 2
+            g2.font = leftFont
+            g2.color = leftColor
+            val textY = rowTop + (rowH - textFm.height) / 2 + textFm.ascent
+            g2.drawString(leftText, ins.left, textY)
+            g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
+            g2.fillRoundRect(btnX, btnY, btnW, btnH, 6, 6)
+            g2.font = emojiFont
+            g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
+            g2.drawString(btnText, btnX + btnPadX, btnY + btnPadY + btnEFm.ascent)
+            coffeeBounds = Rectangle(btnX, btnY, btnW, btnH)
+            return rowTop + rowH
+        }
+
+        /** Coffee button bottom-right (used when there is no chart row). */
+        private fun drawCoffeeButton(g2: Graphics2D, ins: java.awt.Insets, panelWidth: Int, y: Int) {
+            val chartX = ins.left
+            val chartW = panelWidth - ins.left - ins.right
+            val btnText = S.coffeeLink
+            val btnPadX = 8
+            val btnPadY = 3
+            g2.font = emojiFont
+            val btnEFm = g2.fontMetrics
+            val btnW = btnEFm.stringWidth(btnText) + btnPadX * 2
+            val btnH = btnEFm.height + btnPadY * 2
+            val btnY = y + 6
+            val btnX = chartX + chartW - btnW
+            g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
+            g2.fillRoundRect(btnX, btnY, btnW, btnH, 6, 6)
+            g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
+            g2.drawString(btnText, btnX + btnPadX, btnY + btnPadY + btnEFm.ascent)
+            coffeeBounds = Rectangle(btnX, btnY, btnW, btnH)
         }
 
         private fun drawRingRow(
@@ -690,14 +850,14 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 val cf = font.deriveFont(Font.BOLD, 8f)
                 val cfm = g.getFontMetrics(cf)
                 g.font = cf
-                g.color = JBColor(Color(0x333333), Color(0xDDDDDD))
+                g.color = previewThemeColor(settingsPreviewLight, Color(0x333333), Color(0xDDDDDD))
                 g.drawString(countdown, ringCx - cfm.stringWidth(countdown) / 2, cy + cfm.ascent / 2)
             }
 
             val labelFont = font.deriveFont(Font.BOLD, 9f)
             val fm = g.getFontMetrics(labelFont)
             g.font = labelFont
-            g.color = JBColor(Color(0x555555), Color(0xAAAAAA))
+            g.color = previewThemeColor(settingsPreviewLight, Color(0x555555), Color(0xAAAAAA))
             g.drawString(label, cx + (d - fm.stringWidth(label)) / 2, cy + d / 2 + fm.ascent + 2)
         }
 
@@ -745,7 +905,7 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
 
             val barH   = POPUP_SIDE_RING_STROKE.toInt()
             val filled = (fill * anim).coerceIn(0f, 1f)
-            g2.color = JBColor(Color(0xE2E2E2), Color(0x383838))
+            g2.color = previewThemeColor(settingsPreviewLight, Color(0xE2E2E2), Color(0x383838))
             g2.fillRoundRect(startX, y, barW, barH, barH, barH)
             if (filled > 0.01f) {
                 val fw = (barW * filled).toInt().coerceAtLeast(barH)
@@ -786,5 +946,57 @@ internal class ClaudePopupContent(private val data: TokenUsageData) : JPanel(Bor
                 else       -> "0:${minutes.toString().padStart(2, '0')}"
             }
         }
+    }
+}
+
+/**
+ * Off-screen settings popup preview. Does not add [ContentPanel] to the Swing tree (avoids ghost paint at 0,0).
+ * No animation timer — logo is static in settings.
+ */
+internal class SettingsPopupPreviewSurface(
+    data: TokenUsageData,
+    historyOverride: List<HistoryPoint>?,
+    light: Boolean,
+) : JPanel() {
+
+    private val contentPanel = ClaudePopupContent.ContentPanel(
+        data,
+        historyOverride,
+        light,
+        onPreviewFrame = null,
+    )
+
+    init {
+        isOpaque = false
+        contentPanel.border = JBUI.Borders.empty(10, 14, 6, 14)
+    }
+
+    fun setPreviewData(data: TokenUsageData, historyOverride: List<HistoryPoint>?) {
+        contentPanel.setPreviewData(data, historyOverride)
+    }
+
+    fun setPreviewTheme(light: Boolean) {
+        contentPanel.updatePreviewTheme(light)
+    }
+
+    fun advanceAnimation() {
+        contentPanel.advanceSettingsPreviewAnimation()
+    }
+
+    fun prepareForAnimation() {
+        contentPanel.prepareForSettingsPreview()
+    }
+
+    fun disposePreview() {
+        contentPanel.disposeSettingsPreview()
+    }
+
+    override fun getPreferredSize(): Dimension = contentPanel.preferredSize
+
+    override fun paintComponent(g: Graphics) {
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        contentPanel.setSize(w, h)
+        contentPanel.paint(g)
     }
 }

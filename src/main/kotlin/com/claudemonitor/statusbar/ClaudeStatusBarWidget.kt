@@ -37,6 +37,12 @@ object WidgetRenderer {
     const val DOT_D = 8
     const val INDICATOR_D = 14
 
+    /** Badge height matches ring bounding box (rings render 1px shorter due to stroke inset). */
+    fun statusBadgeHeight(): Int = D - 1
+
+    /** Badge width; at least [statusBadgeHeight] so short text (e.g. "!") stays circular. */
+    fun statusBadgeWidth(textWidth: Int): Int = (textWidth + TEXT_PAD_H).coerceAtLeast(statusBadgeHeight())
+
     fun drawRing(g: Graphics2D, cx: Int, cy: Int, d: Int, stroke: Float, fill: Float, color: Color) {
         val inset = (stroke / 2f + 0.5f).toInt()
         val od = d - inset * 2
@@ -163,9 +169,12 @@ class ClaudeStatusBarWidget(private val project: Project) : CustomStatusBarWidge
 
     companion object {
         const val WIDGET_ID = "ClaudeTokenMonitor"
+        private val panels = mutableSetOf<ClaudeStatusPanel>()
+
+        fun dismissHoverPopups() = synchronized(panels) { panels.toList().forEach { it.dismissHoverPopup() } }
     }
 
-    private val panel = ClaudeStatusPanel(project)
+    private val panel = ClaudeStatusPanel(project).also { synchronized(panels) { panels.add(it) } }
     private val updateListener: () -> Unit = {
         SwingUtilities.invokeLater {
             panel.triggerUpdateFlash()
@@ -183,6 +192,7 @@ class ClaudeStatusBarWidget(private val project: Project) : CustomStatusBarWidge
     }
 
     override fun dispose() {
+        synchronized(panels) { panels.remove(panel) }
         ClaudeApiService.getInstance().removeListener(updateListener)
         panel.stopAnimTimer()
     }
@@ -273,6 +283,8 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
         hoverPopup!!.show(RelativePoint(this, Point(0, -popSize.height - 4)))
     }
 
+    fun dismissHoverPopup() = hidePopup()
+
     private fun hidePopup() {
         hoverPopup?.cancel()
         hoverPopup = null
@@ -303,7 +315,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 StatusTextFormat.TOKENS     -> "999k"
                 StatusTextFormat.RESET_TIME -> "5:59"
             }
-            val bw = badgeFM.stringWidth(sample) + WidgetRenderer.TEXT_PAD_H
+            val bw = WidgetRenderer.statusBadgeWidth(badgeFM.stringWidth(sample))
             w += bw + gap
             trailingGap = gap
         }
@@ -432,8 +444,8 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
             g2.font = font.deriveFont(Font.BOLD, s.statusTextFontSize.toFloat())
             val fm = g2.fontMetrics
-            val bw = fm.stringWidth(text) + WidgetRenderer.TEXT_PAD_H
-            val bh = WidgetRenderer.D - 1   // rings render 1px shorter due to stroke inset
+            val bw = WidgetRenderer.statusBadgeWidth(fm.stringWidth(text))
+            val bh = WidgetRenderer.statusBadgeHeight()
             val by = cy - WidgetRenderer.D / 2  // top stays at same position as ring bounding box
             val tx = x + (bw - fm.stringWidth(text)) / 2
             val ty = by + (bh - fm.height) / 2 + fm.ascent

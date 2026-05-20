@@ -64,7 +64,7 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var statusTextFontSize: Int = 11,
         var showPercentSign: Boolean = true,
         var badgeTransparent: Boolean = false,
-        var elementSpacing: Int = 6,
+        var elementSpacing: Int = 2,
         var logoRotSpeed: Float = 0.06f,
         var logoBreatheAmp: Float = 0.26f,
         var logoBreatheSpeed: Float = 1.15f,
@@ -317,5 +317,7 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     companion object {
         fun getInstance(): ClaudeSettings =
             ApplicationManager.getApplication().getService(ClaudeSettings::class.java)
+
+        fun defaultState(): State = State()
     }
 }

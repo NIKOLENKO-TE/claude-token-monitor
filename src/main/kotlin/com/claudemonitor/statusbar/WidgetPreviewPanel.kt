@@ -1,28 +1,79 @@
 package com.claudemonitor.statusbar
 
 import com.claudemonitor.model.TokenUsageData
-import com.claudemonitor.services.ClaudeApiService
 import com.claudemonitor.settings.ClaudeSettings
+import com.claudemonitor.settings.PreviewDisplayTheme
+import com.claudemonitor.settings.PreviewSampleData
 import com.claudemonitor.settings.StatusTextFormat
-import com.intellij.ui.JBColor
 import java.awt.*
 import java.time.Instant
 import javax.swing.JPanel
 
 class WidgetPreviewPanel : JPanel() {
 
+    companion object {
+        const val PREVIEW_PAD = 6
+
+        fun contentHeight(s: ClaudeSettings): Int {
+            val onlyOneBar = s.showBar5h xor s.showBar7d
+            val barsH = when {
+                !s.showBar5h && !s.showBar7d -> 0
+                s.barsAsRings -> WidgetRenderer.D
+                onlyOneBar -> s.barThickness
+                else -> WidgetRenderer.BAR_H * 2 + WidgetRenderer.BAR_GAP
+            }
+            var h = WidgetRenderer.D
+            if (s.showDot) h = maxOf(h, WidgetRenderer.INDICATOR_D)
+            if (barsH > 0) h = maxOf(h, barsH)
+            if (s.showStatusText) h = maxOf(h, WidgetRenderer.statusBadgeHeight())
+            return h
+        }
+
+        fun previewHeight(s: ClaudeSettings): Int = contentHeight(s) + PREVIEW_PAD * 2
+
+        /** Painted width: elements + equal padding left/right (panel is only as wide as content). */
+        fun previewWidth(s: ClaudeSettings, fm: FontMetrics): Int {
+            val gap = s.elementSpacing
+            var totalW = 0
+            if (s.showDot) totalW += WidgetRenderer.INDICATOR_D + 4
+            for (id in s.elementOrder) {
+                when (id) {
+                    "ring5h" -> if (s.showRing5h) totalW += WidgetRenderer.D + gap
+                    "ring7d" -> if (s.showRing7d) totalW += WidgetRenderer.D + gap
+                    "bars"   -> if (s.barsAsRings) {
+                        if (s.showBar5h) totalW += WidgetRenderer.D + gap
+                        if (s.showBar7d) totalW += WidgetRenderer.D + gap
+                    } else {
+                        if (s.showBar5h || s.showBar7d) totalW += s.barLength + gap
+                    }
+                }
+            }
+            if (s.showStatusText) {
+                val badgeFM = fm
+                val sample = when (s.textFormat) {
+                    StatusTextFormat.PERCENT    -> if (s.showPercentSign) "100%" else "100"
+                    StatusTextFormat.TOKENS     -> "999k"
+                    StatusTextFormat.RESET_TIME -> "5:59"
+                }
+                totalW += WidgetRenderer.statusBadgeWidth(badgeFM.stringWidth(sample)) + gap
+            }
+            if (totalW > gap) totalW -= gap
+            return (totalW + PREVIEW_PAD * 2).coerceAtLeast(80)
+        }
+    }
+
     init {
         isOpaque = true
-        preferredSize = Dimension(300, 34)
-        minimumSize   = Dimension(80, 34)
-        maximumSize   = Dimension(Int.MAX_VALUE, 34)
+        val h = previewHeight(ClaudeSettings.getInstance())
+        preferredSize = Dimension(300, h)
+        minimumSize   = Dimension(80, h)
+        maximumSize   = Dimension(Int.MAX_VALUE, h)
     }
 
     fun refresh() { repaint() }
 
     override fun paintComponent(g: Graphics) {
-        val bg = JBColor(Color(0xEBEBEB), Color(0x2B2B2B))
-        g.color = bg
+        g.color = PreviewDisplayTheme.widgetBackground()
         g.fillRect(0, 0, width, height)
 
         val g2 = g.create() as Graphics2D
@@ -30,7 +81,7 @@ class WidgetPreviewPanel : JPanel() {
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
 
         val s = ClaudeSettings.getInstance()
-        val data = ClaudeApiService.getInstance().lastData
+        val data = PreviewSampleData.dataForSettingsPreview()
 
         val colorLow   = s.colorLow
         val colorMid   = s.colorMid
@@ -45,6 +96,8 @@ class WidgetPreviewPanel : JPanel() {
         val STROKE      = s.ringStroke.toFloat()
         val INDICATOR_D = WidgetRenderer.INDICATOR_D
 
+        val pad = PREVIEW_PAD
+        val contentH = contentHeight(s)
         val cy = height / 2
         val onlyOneBar = s.showBar5h xor s.showBar7d
         val barH  = if (onlyOneBar) s.barThickness else BAR_H
@@ -80,11 +133,11 @@ class WidgetPreviewPanel : JPanel() {
                 StatusTextFormat.TOKENS     -> "999k"
                 StatusTextFormat.RESET_TIME -> "5:59"
             }
-            totalW += badgeFM.stringWidth(sample) + WidgetRenderer.TEXT_PAD_H + gap
+            totalW += WidgetRenderer.statusBadgeWidth(badgeFM.stringWidth(sample)) + gap
         }
         if (totalW > gap) totalW -= gap
 
-        var x = ((width - totalW) / 2).coerceAtLeast(4)
+        var x = (width - totalW - pad).coerceAtLeast(pad)
 
         if (s.showDot) {
             WidgetRenderer.drawStatusIndicator(g2, x + INDICATOR_D / 2, cy, statusColor, 0f, false, s.indicatorStroke.toFloat())
@@ -163,8 +216,8 @@ class WidgetPreviewPanel : JPanel() {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB)
             g2.font = font.deriveFont(Font.BOLD, s.statusTextFontSize.toFloat())
             val fm = g2.fontMetrics
-            val bw = fm.stringWidth(text) + WidgetRenderer.TEXT_PAD_H
-            val bh = WidgetRenderer.D - 1
+            val bw = WidgetRenderer.statusBadgeWidth(fm.stringWidth(text))
+            val bh = WidgetRenderer.statusBadgeHeight()
             val by = cy - WidgetRenderer.D / 2
             val tx = x + (bw - fm.stringWidth(text)) / 2
             val ty = by + (bh - fm.height) / 2 + fm.ascent

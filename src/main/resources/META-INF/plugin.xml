@@ -53,6 +53,27 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>1.0.136</h3>
+        <ul>
+          <li><b>Example preview when offline</b> — if the API returns an error (expired subscription,
+              invalid token, no key), Popup Preview and Widget Preview in settings still show how the
+              plugin looks with active usage—sample rings, bars, and chart data. A blue <i>Example</i>
+              badge marks the preview; the status bar continues to show the real error state.</li>
+        </ul>
+        <h3>1.0.134</h3>
+        <ul>
+          <li><b>Appearance settings layout</b> — Chart controls use tighter spacing; Colors and Size
+              now sit directly under Chart. Overlays: <i>Show %</i> and <i>Transparent badge</i> are on
+              their own row. Options: <i>Language</i> is on the same line as refresh interval (combo
+              sized to its text); alert thresholds and popup hide delay share one row.</li>
+          <li><b>Popup preview in settings</b> — preview keeps the real popup width (no stretch with
+              the window); choose preview scale 100 %, 150 %, or 200 %.</li>
+          <li><b>Show chart toggle</b> — turning the chart off/on updates the live hover popup
+              immediately; Apply closes an open popup so the next hover shows the correct layout.</li>
+          <li><b>Circular error badge</b> — when the status text is a single character (e.g. <code>!</code>
+              for auth errors), the pill background stays at least as wide as it is tall, so it
+              remains round instead of a narrow “cat-eye” oval.</li>
+        </ul>
         <h3>1.0.128</h3>
         <ul>
           <li><b>Chart master toggle</b> — a single switch in Appearance → Chart hides the

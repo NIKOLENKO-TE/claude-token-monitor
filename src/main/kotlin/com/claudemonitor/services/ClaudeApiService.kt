@@ -58,6 +58,12 @@ class ClaudeApiService : Disposable {
     fun addListener(listener: () -> Unit) = synchronized(listeners) { listeners.add(listener) }
     fun removeListener(listener: () -> Unit) = synchronized(listeners) { listeners.remove(listener) }
 
+    /** Notifies listeners on the EDT (e.g. open popups repainting after settings preview changes). */
+    fun notifyListeners() {
+        val snapshot = synchronized(listeners) { listeners.toList() }
+        javax.swing.SwingUtilities.invokeLater { snapshot.forEach { it() } }
+    }
+
     fun startPolling() {
         scheduledFuture?.cancel(false)
         if (!historyLoaded) {

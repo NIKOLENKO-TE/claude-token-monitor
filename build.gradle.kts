@@ -58,29 +58,18 @@ intellijPlatform {
         name = "Claude Token Monitor"
         version = project.version.toString()
         changeNotes = """
-            <h3>Bug fixes</h3>
+            <h3>1.0.136</h3>
             <ul>
-              <li><b>Hover popup now respects your custom colors</b> — previously the popup always
-                  used hardcoded green/orange/red regardless of the colors chosen in Widget Appearance settings</li>
-              <li><b>Ukrainian locale fixed in Status section</b> — the OAuth status line was showing
-                  English text even when Ukrainian was selected</li>
-              <li><b>«Clear API key» now resets the interval to the correct default</b> (30 s, not 60 s)</li>
-            </ul>
-
-            <h3>Improvements</h3>
-            <ul>
-              <li><b>Alert threshold is now a free-input spinner (0–100 %)</b> — no longer limited
-                  to the fixed 80 / 90 / 95 % presets; enter any value, 0 = disabled</li>
-              <li><b>Popup title is context-aware</b> — shows «Claude.ai Pro — Usage Limits» for
-                  OAuth accounts and «Claude API — Rate Limits» for standard API keys</li>
-              <li><b>OAuth expiry message is now actionable</b> — when the token expires the error
-                  now reads «OAuth token expired — use ⚡ Auto-fill to refresh» instead of a bare 401</li>
-              <li><b>Status section updates live</b> — the current-status line in the settings panel
-                  now refreshes automatically while the panel is open</li>
-              <li><b>Fewer HTTP requests per poll for API-key mode</b> — the available-models list
-                  is cached for 1 hour, so each poll makes one request instead of two</li>
-              <li><b>Error messages are now localized</b> — «Not initialized», «No API key»,
-                  «Network error» and OAuth expiry are translated into Ukrainian and German</li>
+              <li><b>Example preview when offline</b> — if the API returns an error (expired subscription,
+                  invalid token, no key), Popup Preview and Widget Preview in settings still show how the
+                  plugin looks with active usage—sample rings, bars, and chart data. A blue <i>Example</i>
+                  badge marks the preview; the status bar continues to show the real error state.</li>
+              <li><b>Appearance settings layout</b> — Chart controls use tighter spacing; Colors and Size
+                  now sit directly under Chart. Overlays: <i>Show %</i> and <i>Transparent badge</i> on
+                  their own row; Options rows consolidated (language, alerts, popup delay).</li>
+              <li><b>Popup preview in settings</b> — fixed popup width; scale 100 %, 150 %, or 200 %.</li>
+              <li><b>Show chart toggle</b> — live hover popup updates immediately; Apply closes stale popups.</li>
+              <li><b>Circular error badge</b> — short status text (<code>!</code>) keeps a round pill background.</li>
             </ul>
         """.trimIndent()
 

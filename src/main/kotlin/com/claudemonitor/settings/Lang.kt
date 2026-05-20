@@ -386,9 +386,9 @@ object S {
         Language.DE -> "Nicht initialisiert"
     }
     val noApiKey: String get() = when (l) {
-        Language.EN -> "No API key — click to setup"
-        Language.UK -> "Немає API-ключа — натисніть для налаштування"
-        Language.DE -> "Kein API-Schlüssel — zum Einrichten klicken"
+        Language.EN -> "No API key"
+        Language.UK -> "Немає API-ключа"
+        Language.DE -> "Kein API-Schlüssel"
     }
     val networkError: String get() = when (l) {
         Language.EN -> "Network error"
@@ -409,9 +409,9 @@ object S {
         Language.DE -> "Claude.ai Pro — Nutzungslimits"
     }
     val popupTitleApiKey: String get() = when (l) {
-        Language.EN -> "Claude Authentication required"
-        Language.UK -> "Claude — необхідна автентифікація"
-        Language.DE -> "Claude — Authentifizierung erforderlich"
+        Language.EN -> "Active Claude Pro subscription required"
+        Language.UK -> "Потрібна активна підписка Claude Pro"
+        Language.DE -> "Aktives Claude-Pro-Abonnement erforderlich"
     }
 
     // Ring stroke setting
@@ -563,6 +563,41 @@ object S {
     }
     val chartSeries7dLeft: String get() = when (l) {
         Language.EN -> "7d time left (7d_l)"; Language.UK -> "7д залишок часу (7d_l)"; Language.DE -> "7d verbleibend (7d_l)"
+    }
+
+    val popupPreviewLabel: String get() = when (l) {
+        Language.EN -> "Popup Preview"; Language.UK -> "Попередній перегляд popup"; Language.DE -> "Popup-Vorschau"
+    }
+    val widgetPreviewLabel: String get() = when (l) {
+        Language.EN -> "Widget Preview"; Language.UK -> "Попередній перегляд віджета"; Language.DE -> "Widget-Vorschau"
+    }
+    val popupPreviewScaleLabel: String get() = when (l) {
+        Language.EN -> "Scale:"; Language.UK -> "Масштаб:"; Language.DE -> "Maßstab:"
+    }
+    val previewExampleBadge: String get() = when (l) {
+        Language.EN -> "Example"; Language.UK -> "Приклад"; Language.DE -> "Beispiel"
+    }
+    val previewRandomExampleBtn: String get() = when (l) {
+        Language.EN -> "Random example"
+        Language.UK -> "Випадковий приклад"
+        Language.DE -> "Zufallsbeispiel"
+    }
+    val resetAllSettingsBtn: String get() = when (l) {
+        Language.EN -> "Reset all to defaults"
+        Language.UK -> "Скинути всі налаштування"
+        Language.DE -> "Alle Einstellungen zurücksetzen"
+    }
+    val previewThemeDark: String get() = when (l) {
+        Language.EN -> "Dark"; Language.UK -> "Темна"; Language.DE -> "Dunkel"
+    }
+    val previewThemeLight: String get() = when (l) {
+        Language.EN -> "Light"; Language.UK -> "Світла"; Language.DE -> "Hell"
+    }
+    val previewDataLive: String get() = when (l) {
+        Language.EN -> "Live"; Language.UK -> "Реальні"; Language.DE -> "Live"
+    }
+    val previewDataExample: String get() = when (l) {
+        Language.EN -> "Example"; Language.UK -> "Приклад"; Language.DE -> "Beispiel"
     }
 
     // OAuth token expiry
