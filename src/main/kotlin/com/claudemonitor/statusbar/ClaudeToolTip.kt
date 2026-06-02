@@ -131,8 +131,8 @@ internal class ClaudePopupContent(
             /** Gap between % and countdown inside time-left rings (px). */
             private const val RING_PCT_COUNTDOWN_GAP = 0f
 
-            private const val THANKS_MINI_D   = 16   // diameter of the mini logo in the thanks widget
-            private const val THANKS_MINI_GAP = 4    // gap between mini logo and text
+            private const val THANKS_MINI_D   = 15   // size of the custom-drawn emoji in the thanks widget
+            private const val THANKS_MINI_GAP = 4    // gap between emoji and text
 
             private val monoFont: Font by lazy {
                 val available = GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
@@ -659,29 +659,22 @@ internal class ClaudePopupContent(
             g2.dispose()
         }
 
-        /** Animated "THANKS" wave + mini Claude logo — shown instead of the donate button when hasDonated=true. */
+        /** Animated "THANKS" wave + custom-drawn 🥹 — shown instead of the donate button when hasDonated=true. */
         private fun drawThanksWidget(g2: Graphics2D, btnX: Int, btnYTop: Int, btnW: Int, btnH: Int) {
             val text = S.thanksForSupport
             g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
-            g2.fillRoundRect(btnX, btnYTop, btnW, btnH, 6, 6)
+            g2.fillRoundRect(btnX, btnYTop, btnW, btnH, btnH, btnH)
 
-            // Centre mini-logo + text as a unit inside the button
+            // Centre emoji + text as a unit inside the button
             g2.font = monoFont
             val fm = g2.fontMetrics
             val totalContentW = THANKS_MINI_D + THANKS_MINI_GAP + fm.stringWidth(text)
-            val contentStartX  = btnX + (btnW - totalContentW) / 2
+            val contentStartX = btnX + (btnW - totalContentW) / 2
 
-            // Mini Claude logo (same animation state as the top logo)
-            val logoCx = contentStartX + THANKS_MINI_D / 2
-            val logoCy = btnYTop + btnH / 2
-            val s = ClaudeSettings.getInstance()
-            LogoRenderer.drawClaudeLogo(
-                g2, logoCx, logoCy, THANKS_MINI_D / 2f,
-                logoAngle, noiseFrame,
-                s.logoBreatheAmp.coerceAtMost(0.20f), s.logoBreatheSpeed,
-                0.0f, 4,
-                2, 3, s.logoOrbitSpeed, 0
-            )
+            // Animated 🥹 face
+            val emojiCx = contentStartX + THANKS_MINI_D / 2
+            val emojiCy = btnYTop + btnH / 2
+            drawThanksEmoji(g2, emojiCx, emojiCy, THANKS_MINI_D)
 
             // Wave-animated text
             val baseColor = previewThemeColor(settingsPreviewLight, Color(0x92400E), Color(0xD97706))
@@ -698,6 +691,123 @@ internal class ClaudePopupContent(
                 g2.drawString(ch, cx, cy)
                 cx += fm.stringWidth(ch)
             }
+        }
+
+        /**
+         * Custom-drawn 🥹 emoji: big blue eyes that slowly fill with tears, then a teardrop falls.
+         * Driven by [noiseFrame] so it animates at the same 60 fps tick as the rest of the popup.
+         */
+        private fun drawThanksEmoji(g2: Graphics2D, cx: Int, cy: Int, size: Int) {
+            val r          = size / 2f
+            val savedClip  = g2.clip
+            val savedStroke = g2.stroke
+            val savedPaint  = g2.paint
+
+            // tearFill 0..1 — smooth sine, one full cycle ≈ 4 s
+            val tearFill = (Math.sin(noiseFrame * 0.016) * 0.5 + 0.5).toFloat()
+
+            // Face
+            g2.paint = RadialGradientPaint(
+                cx - r * 0.15f, cy - r * 0.22f, r,
+                floatArrayOf(0f, 0.78f, 1f),
+                arrayOf(Color(0xFFE566), Color(0xFFB700), Color(0xDD9900))
+            )
+            val fd = (r * 2).toInt()
+            g2.fillOval((cx - r).toInt(), (cy - r).toInt(), fd, fd)
+            g2.paint = savedPaint
+            g2.stroke = BasicStroke(r * 0.07f)
+            g2.color  = Color(0xBB7700)
+            g2.drawOval((cx - r).toInt(), (cy - r).toInt(), fd, fd)
+
+            // Rosy cheeks
+            val ckR = (r * 0.22f).toInt().coerceAtLeast(1)
+            g2.color = Color(255, 115, 115, 55)
+            g2.fillOval((cx - r * 0.74f).toInt() - ckR, (cy + r * 0.06f).toInt(), ckR * 2, ckR * 2)
+            g2.fillOval((cx + r * 0.74f).toInt() - ckR, (cy + r * 0.06f).toInt(), ckR * 2, ckR * 2)
+
+            // Eyes — 2× bigger than standard proportion (eyeR = r * 0.40 vs ~0.20 normal)
+            val eyeR = r * 0.40f
+            val eyeLx = cx - r * 0.37f
+            val eyeRx = cx + r * 0.37f
+            val eyeY  = cy - r * 0.08f
+
+            for (ex in listOf(eyeLx, eyeRx)) {
+                val eDiam = (eyeR * 2).toInt().coerceAtLeast(2)
+
+                // Sclera
+                g2.color = Color(255, 255, 255)
+                g2.fillOval((ex - eyeR).toInt(), (eyeY - eyeR).toInt(), eDiam, eDiam)
+
+                // Tear fill — clip to eye oval, water level rises from bottom
+                val eyeClip = java.awt.geom.Ellipse2D.Float(ex - eyeR, eyeY - eyeR, eyeR * 2, eyeR * 2)
+                g2.clip = eyeClip
+                val fillH   = eyeR * 1.65f * tearFill
+                val fillTop = eyeY + eyeR - fillH
+                if (fillH > 0.4f) {
+                    g2.color = Color(72, 148, 255, 158)
+                    g2.fillRect((ex - eyeR - 1).toInt(), fillTop.toInt(),
+                        (eyeR * 2 + 2).toInt(), (fillH + 1).toInt())
+                }
+                g2.clip = savedClip
+
+                // Iris
+                val irisR = eyeR * 0.58f
+                g2.color = Color(22, 72, 200)
+                g2.fillOval((ex - irisR).toInt(), (eyeY - irisR).toInt(),
+                    (irisR * 2).toInt().coerceAtLeast(1), (irisR * 2).toInt().coerceAtLeast(1))
+
+                // Pupil
+                val pupilR = eyeR * 0.30f
+                g2.color = Color(8, 8, 18)
+                g2.fillOval((ex - pupilR).toInt(), (eyeY - pupilR).toInt(),
+                    (pupilR * 2).toInt().coerceAtLeast(1), (pupilR * 2).toInt().coerceAtLeast(1))
+
+                // Highlights
+                g2.color = Color(255, 255, 255, 238)
+                val h1 = (eyeR * 0.17f).coerceAtLeast(1f)
+                g2.fillOval((ex - irisR * 0.38f - h1).toInt(), (eyeY - irisR * 0.52f - h1).toInt(),
+                    (h1 * 2).toInt().coerceAtLeast(1), (h1 * 2).toInt().coerceAtLeast(1))
+                val h2 = (eyeR * 0.10f).coerceAtLeast(0.5f)
+                g2.fillOval((ex + irisR * 0.22f - h2).toInt(), (eyeY - irisR * 0.18f - h2).toInt(),
+                    (h2 * 2).toInt().coerceAtLeast(1), (h2 * 2).toInt().coerceAtLeast(1))
+
+                // Eye outline
+                g2.stroke = BasicStroke(r * 0.09f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                g2.color  = Color(32, 16, 4)
+                g2.drawOval((ex - eyeR).toInt(), (eyeY - eyeR).toInt(), eDiam, eDiam)
+            }
+
+            // Teardrop — appears when eyes are almost full, slides down inside the face
+            if (tearFill > 0.80f) {
+                val dropT     = ((tearFill - 0.80f) / 0.20f).coerceIn(0f, 1f)
+                val dropAlpha = (dropT * 200f).toInt()
+                g2.clip = java.awt.geom.Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2)
+                for (ex in listOf(eyeLx, eyeRx)) {
+                    val dropY = eyeY + eyeR + dropT * r * 0.88f
+                    val dW = eyeR * 0.23f
+                    val dH = dW * 1.65f
+                    g2.color = Color(72, 148, 255, dropAlpha)
+                    g2.fillOval((ex - dW).toInt(), (dropY - dH).toInt(),
+                        (dW * 2).toInt().coerceAtLeast(1), (dH * 2).toInt().coerceAtLeast(1))
+                }
+                g2.clip = savedClip
+            }
+
+            // Mouth — slight quiver proportional to tearFill
+            val quiver = (Math.sin(noiseFrame * 0.14) * r * 0.028f * tearFill).toFloat()
+            g2.stroke = BasicStroke(r * 0.12f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+            g2.color  = Color(0x773300)
+            val mouthY = cy + r * 0.53f + quiver
+            val mouth  = java.awt.geom.GeneralPath()
+            mouth.moveTo(cx - r * 0.27f, mouthY)
+            mouth.curveTo(cx - r * 0.09f, mouthY + r * 0.085f,
+                          cx + r * 0.09f, mouthY + r * 0.085f,
+                          cx + r * 0.27f, mouthY)
+            g2.draw(mouth)
+
+            g2.stroke = savedStroke
+            g2.paint  = savedPaint
+            g2.clip   = savedClip
         }
 
         private fun coffeeRowHeight(leftFm: java.awt.FontMetrics, emojiFm: java.awt.FontMetrics): Int {
