@@ -482,6 +482,49 @@ object S {
         Language.UK -> "☕ Пригости кавою"
         Language.DE -> "☕ Kauf mir einen Kaffee"
     }
+    val thanksForSupport: String get() = "THANKS"
+
+    // Donor verification (settings)
+    val donorSection: String get() = when (l) {
+        Language.EN -> "Supporter Verification"
+        Language.UK -> "Верифікація донатора"
+        Language.DE -> "Unterstützer-Verifizierung"
+    }
+    val donorUsernameLabel: String get() = when (l) {
+        Language.EN -> "BMC username:"
+        Language.UK -> "Нікнейм на BMC:"
+        Language.DE -> "BMC-Benutzername:"
+    }
+    val donorVerifyBtn: String get() = when (l) {
+        Language.EN -> "Verify donation"
+        Language.UK -> "Перевірити донат"
+        Language.DE -> "Spende prüfen"
+    }
+    val donorVerifiedBtn: String get() = when (l) {
+        Language.EN -> "✓ Verified"
+        Language.UK -> "✓ Підтверджено"
+        Language.DE -> "✓ Verifiziert"
+    }
+    val donorVerifying: String get() = when (l) {
+        Language.EN -> "Checking…"
+        Language.UK -> "Перевірка…"
+        Language.DE -> "Prüfe…"
+    }
+    fun donorVerifySuccess(name: String): String = when (l) {
+        Language.EN -> "✓ Thank you, $name!"
+        Language.UK -> "✓ Дякую, $name!"
+        Language.DE -> "✓ Danke, $name!"
+    }
+    val donorVerifyFail: String get() = when (l) {
+        Language.EN -> "Not found in supporters list"
+        Language.UK -> "Не знайдено у списку донаторів"
+        Language.DE -> "Nicht in Unterstützerliste gefunden"
+    }
+    val donorVerifyError: String get() = when (l) {
+        Language.EN -> "Network error — try again"
+        Language.UK -> "Помилка мережі — спробуйте ще"
+        Language.DE -> "Netzwerkfehler — erneut versuchen"
+    }
 
     // Logo animation tuning section
     val logoAnimSection: String get() = when (l) {

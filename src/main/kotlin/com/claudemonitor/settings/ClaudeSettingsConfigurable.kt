@@ -344,6 +344,9 @@ class ClaudeSettingsConfigurable : Configurable {
     private var previewExampleChip: JLabel? = null
     private var originalState: ClaudeSettings.State? = null
     private var wasApplied = false
+    private var donorUsernameField: JTextField? = null
+    private var donorStatusLabel: JLabel? = null
+    private var donorVerifyBtn: JButton? = null
     /** Blocks preview refresh / updatePreview while bulk-syncing UI (reset, restore defaults). */
     private var suppressPreviewUpdates = false
 
@@ -364,6 +367,8 @@ class ClaudeSettingsConfigurable : Configurable {
         private const val GITHUB_URL  = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
         private const val ACCOUNT_LABEL_COLUMNS = 22
         private const val ACCOUNT_LABEL_MAX_LENGTH = 256
+        // Replace with your deployed Cloudflare Worker URL after `wrangler deploy`
+        private const val DONOR_VERIFY_URL = "https://claude-token-monitor-verify.nikolenkote.workers.dev/verify"
     }
 
     override fun getDisplayName() = "Claude Token Monitor"
@@ -390,6 +395,8 @@ class ClaudeSettingsConfigurable : Configurable {
             add(buildLinksPanel())
             add(Box.createVerticalStrut(8))
             add(buildAuthSection())
+            add(Box.createVerticalStrut(8))
+            add(buildDonorSection())
             add(Box.createVerticalStrut(8))
             add(buildOptionsSection())
             add(Box.createVerticalStrut(8))
@@ -435,6 +442,81 @@ class ClaudeSettingsConfigurable : Configurable {
         p.add(JLabel(S.tokenStorageNote),
             gbc(0, 3, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 4))
         return p
+    }
+
+    private fun buildDonorSection(): JPanel {
+        val s = ClaudeSettings.getInstance()
+        val p = sectionPanel(S.donorSection)
+
+        donorUsernameField = JTextField(20).apply {
+            text = s.donorUsername
+            toolTipText = "Your username on buymeacoffee.com/nikolenkote"
+            isEnabled = !s.hasDonated
+        }
+        donorStatusLabel = JLabel(
+            if (s.hasDonated) S.donorVerifySuccess(s.donorUsername) else ""
+        )
+        donorVerifyBtn = JButton(if (s.hasDonated) S.donorVerifiedBtn else S.donorVerifyBtn).apply {
+            isEnabled = !s.hasDonated
+            addActionListener { verifyDonation() }
+        }
+
+        val row = JPanel(FlowLayout(FlowLayout.LEFT, 6, 0)).apply { isOpaque = false }
+        row.add(JLabel(S.donorUsernameLabel))
+        row.add(donorUsernameField!!)
+        row.add(donorVerifyBtn!!)
+        row.add(donorStatusLabel!!)
+
+        p.add(row, gbc(0, 0, fill = GridBagConstraints.HORIZONTAL, weightX = 1.0, width = 2, top = 6))
+        return p
+    }
+
+    private fun verifyDonation() {
+        val username = donorUsernameField?.text?.trim() ?: return
+        if (username.isBlank()) {
+            donorStatusLabel?.text = S.donorVerifyFail
+            return
+        }
+        donorVerifyBtn?.isEnabled = false
+        donorStatusLabel?.text = S.donorVerifying
+
+        Thread {
+            try {
+                val encoded = java.net.URLEncoder.encode(username, "UTF-8")
+                val uri = java.net.URI.create("$DONOR_VERIFY_URL?username=$encoded")
+                val request = java.net.http.HttpRequest.newBuilder()
+                    .uri(uri)
+                    .GET()
+                    .timeout(java.time.Duration.ofSeconds(10))
+                    .build()
+                val client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(10))
+                    .build()
+                val response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString())
+                val verified = response.statusCode() == 200 && response.body().contains("\"verified\":true")
+
+                javax.swing.SwingUtilities.invokeLater {
+                    if (verified) {
+                        ClaudeSettings.getInstance().hasDonated = true
+                        ClaudeSettings.getInstance().donorUsername = username
+                        // Update snapshot so disposeUIResources won't revert on close-without-Apply
+                        originalState = ClaudeSettings.getInstance().getState().copy()
+                        donorStatusLabel?.text = S.donorVerifySuccess(username)
+                        donorVerifyBtn?.text = S.donorVerifiedBtn
+                        donorVerifyBtn?.isEnabled = false
+                        donorUsernameField?.isEnabled = false
+                    } else {
+                        donorStatusLabel?.text = S.donorVerifyFail
+                        donorVerifyBtn?.isEnabled = true
+                    }
+                }
+            } catch (_: Exception) {
+                javax.swing.SwingUtilities.invokeLater {
+                    donorStatusLabel?.text = S.donorVerifyError
+                    donorVerifyBtn?.isEnabled = true
+                }
+            }
+        }.also { it.isDaemon = true }.start()
     }
 
     private fun optionsRow(vararg parts: JComponent): JPanel = JPanel().apply {
@@ -1536,6 +1618,7 @@ class ClaudeSettingsConfigurable : Configurable {
         previewThemeToggle = null
         previewDataToggle = null
         previewExampleChip = null
+        donorUsernameField = null; donorStatusLabel = null; donorVerifyBtn = null
         panel = null; apiKeyField = null; accountLabelField = null; refreshSpinner = null
         langCombo = null; notify5hSpinner = null; notify7dSpinner = null; statusLabel = null
         previewPanel = null; colorLowPanel = null; colorMidPanel = null; colorHighPanel = null

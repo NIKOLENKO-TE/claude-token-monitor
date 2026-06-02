@@ -1,0 +1,8 @@
+name = "claude-token-monitor-verify"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+
+# After deploying, your URL will be:
+# https://claude-token-monitor-verify.<YOUR_SUBDOMAIN>.workers.dev/verify
+#
+# Put that URL into DONOR_VERIFY_URL in ClaudeSettingsConfigurable.kt

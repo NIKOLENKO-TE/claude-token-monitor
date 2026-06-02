@@ -85,6 +85,8 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
         var chartColor5hLeft: Int = 0xA78BFA,
         var chartColor7dUsage: Int = 0x60A5FA,
         var chartColor7dLeft: Int = 0xFB923C,
+        var hasDonated: Boolean = false,
+        var donorUsername: String = "",
     )
 
     private var myState = State()
@@ -304,6 +306,14 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
     var chartColor7dLeft: Color
         get() = Color(myState.chartColor7dLeft)
         set(value) { myState.chartColor7dLeft = value.rgb and 0xFFFFFF }
+
+    var hasDonated: Boolean
+        get() = myState.hasDonated
+        set(value) { myState.hasDonated = value }
+
+    var donorUsername: String
+        get() = myState.donorUsername
+        set(value) { myState.donorUsername = value }
 
     override fun getState(): State = myState
     override fun loadState(state: State) {

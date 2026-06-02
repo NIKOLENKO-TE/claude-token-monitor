@@ -131,6 +131,9 @@ internal class ClaudePopupContent(
             /** Gap between % and countdown inside time-left rings (px). */
             private const val RING_PCT_COUNTDOWN_GAP = 0f
 
+            private const val THANKS_MINI_D   = 16   // diameter of the mini logo in the thanks widget
+            private const val THANKS_MINI_GAP = 4    // gap between mini logo and text
+
             private val monoFont: Font by lazy {
                 val available = GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
                 val family = listOf("Anthropic Mono", "JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas")
@@ -174,7 +177,9 @@ internal class ClaudePopupContent(
             border = JBUI.Borders.empty(10, 14, 12, 14)
             val mouseAdapter = object : MouseAdapter() {
                 override fun mouseClicked(e: MouseEvent) {
-                    coffeeBounds?.let { b -> if (b.contains(e.point)) BrowserUtil.browse(DONATE_URL) }
+                    coffeeBounds?.let { b ->
+                        if (b.contains(e.point)) BrowserUtil.browse(DONATE_URL)
+                    }
                 }
                 override fun mouseMoved(e: MouseEvent) {
                     cursor = if (coffeeBounds?.contains(e.point) == true)
@@ -508,7 +513,7 @@ internal class ClaudePopupContent(
 
                 g2.color = previewThemeColor(
                     settingsPreviewLight,
-                    PreviewDisplayTheme.chartBackground(),
+                    Color(0xF5F5F5),
                     Color(0x252525),
                 )
                 g2.fillRoundRect(chartX, y, chartW, chartH, 4, 4)
@@ -632,20 +637,67 @@ internal class ClaudePopupContent(
                     g2.drawString("7d_l", lx + dotSz + 3, y + (legendRowH - fm9.height) / 2 + fm9.ascent)
                 }
 
-                // Donate button — right side of legend row, vertically centered
-                val btnX    = chartX + chartW - btnW
-                val btnYTop = y + (legendRowH - btnH) / 2
-                g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
-                g2.fillRoundRect(btnX, btnYTop, btnW, btnH, 6, 6)
-                g2.font  = emojiFont
-                g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
-                g2.drawString(btnText, btnX + btnPadX, btnYTop + btnPadY + btnEFm.ascent)
-                coffeeBounds = Rectangle(btnX, btnYTop, btnW, btnH)
+                // Donate button or thanks widget — right side of legend row, vertically centered
+                if (ClaudeSettings.getInstance().hasDonated) {
+                    g2.font = monoFont
+                    val tbW = g2.fontMetrics.stringWidth(S.thanksForSupport) + btnPadX * 2 + THANKS_MINI_D + THANKS_MINI_GAP
+                    drawThanksWidget(g2, chartX + chartW - tbW, y + (legendRowH - btnH) / 2, tbW, btnH)
+                } else {
+                    val btnX    = chartX + chartW - btnW
+                    val btnYTop = y + (legendRowH - btnH) / 2
+                    g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
+                    g2.fillRoundRect(btnX, btnYTop, btnW, btnH, 6, 6)
+                    g2.font  = emojiFont
+                    g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
+                    g2.drawString(btnText, btnX + btnPadX, btnYTop + btnPadY + btnEFm.ascent)
+                    coffeeBounds = Rectangle(btnX, btnYTop, btnW, btnH)
+                }
             } else if (coffeeBounds == null) {
                 drawCoffeeButton(g2, ins, width, y)
             }
 
             g2.dispose()
+        }
+
+        /** Animated "THANKS" wave + mini Claude logo — shown instead of the donate button when hasDonated=true. */
+        private fun drawThanksWidget(g2: Graphics2D, btnX: Int, btnYTop: Int, btnW: Int, btnH: Int) {
+            val text = S.thanksForSupport
+            g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
+            g2.fillRoundRect(btnX, btnYTop, btnW, btnH, 6, 6)
+
+            // Centre mini-logo + text as a unit inside the button
+            g2.font = monoFont
+            val fm = g2.fontMetrics
+            val totalContentW = THANKS_MINI_D + THANKS_MINI_GAP + fm.stringWidth(text)
+            val contentStartX  = btnX + (btnW - totalContentW) / 2
+
+            // Mini Claude logo (same animation state as the top logo)
+            val logoCx = contentStartX + THANKS_MINI_D / 2
+            val logoCy = btnYTop + btnH / 2
+            val s = ClaudeSettings.getInstance()
+            LogoRenderer.drawClaudeLogo(
+                g2, logoCx, logoCy, THANKS_MINI_D / 2f,
+                logoAngle, noiseFrame,
+                s.logoBreatheAmp.coerceAtMost(0.20f), s.logoBreatheSpeed,
+                0.0f, 4,
+                2, 3, s.logoOrbitSpeed, 0
+            )
+
+            // Wave-animated text
+            val baseColor = previewThemeColor(settingsPreviewLight, Color(0x92400E), Color(0xD97706))
+            val peakColor = previewThemeColor(settingsPreviewLight, Color(0xF59E0B), Color(0xFDE68A))
+            var cx = contentStartX + THANKS_MINI_D + THANKS_MINI_GAP
+            val cy = btnYTop + (btnH - fm.height) / 2 + fm.ascent
+            for (i in text.indices) {
+                val t = (Math.sin((dotPhase - i * 0.4f).toDouble()) * 0.5 + 0.5).toFloat()
+                val r  = (baseColor.red   + (peakColor.red   - baseColor.red  ) * t).toInt().coerceIn(0, 255)
+                val gv = (baseColor.green + (peakColor.green - baseColor.green) * t).toInt().coerceIn(0, 255)
+                val b  = (baseColor.blue  + (peakColor.blue  - baseColor.blue ) * t).toInt().coerceIn(0, 255)
+                g2.color = Color(r, gv, b)
+                val ch = text[i].toString()
+                g2.drawString(ch, cx, cy)
+                cx += fm.stringWidth(ch)
+            }
         }
 
         private fun coffeeRowHeight(leftFm: java.awt.FontMetrics, emojiFm: java.awt.FontMetrics): Int {
@@ -682,33 +734,45 @@ internal class ClaudePopupContent(
             g2.color = leftColor
             val textY = rowTop + (rowH - textFm.height) / 2 + textFm.ascent
             g2.drawString(leftText, ins.left, textY)
-            g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
-            g2.fillRoundRect(btnX, btnY, btnW, btnH, 6, 6)
-            g2.font = emojiFont
-            g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
-            g2.drawString(btnText, btnX + btnPadX, btnY + btnPadY + btnEFm.ascent)
-            coffeeBounds = Rectangle(btnX, btnY, btnW, btnH)
+            if (ClaudeSettings.getInstance().hasDonated) {
+                g2.font = monoFont
+                val tbW = g2.fontMetrics.stringWidth(S.thanksForSupport) + btnPadX * 2 + THANKS_MINI_D + THANKS_MINI_GAP
+                drawThanksWidget(g2, chartX + chartW - tbW, btnY, tbW, btnH)
+            } else {
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
+                g2.fillRoundRect(btnX, btnY, btnW, btnH, 6, 6)
+                g2.font = emojiFont
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
+                g2.drawString(btnText, btnX + btnPadX, btnY + btnPadY + btnEFm.ascent)
+                coffeeBounds = Rectangle(btnX, btnY, btnW, btnH)
+            }
             return rowTop + rowH
         }
 
-        /** Coffee button bottom-right (used when there is no chart row). */
+        /** Coffee button (or thanks widget) bottom-right (used when there is no chart row). */
         private fun drawCoffeeButton(g2: Graphics2D, ins: java.awt.Insets, panelWidth: Int, y: Int) {
             val chartX = ins.left
             val chartW = panelWidth - ins.left - ins.right
-            val btnText = S.coffeeLink
             val btnPadX = 8
             val btnPadY = 3
             g2.font = emojiFont
             val btnEFm = g2.fontMetrics
-            val btnW = btnEFm.stringWidth(btnText) + btnPadX * 2
             val btnH = btnEFm.height + btnPadY * 2
-            val btnY = y + 6
-            val btnX = chartX + chartW - btnW
-            g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
-            g2.fillRoundRect(btnX, btnY, btnW, btnH, 6, 6)
-            g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
-            g2.drawString(btnText, btnX + btnPadX, btnY + btnPadY + btnEFm.ascent)
-            coffeeBounds = Rectangle(btnX, btnY, btnW, btnH)
+            if (ClaudeSettings.getInstance().hasDonated) {
+                g2.font = monoFont
+                val tbW = g2.fontMetrics.stringWidth(S.thanksForSupport) + btnPadX * 2 + THANKS_MINI_D + THANKS_MINI_GAP
+                drawThanksWidget(g2, chartX + chartW - tbW, y + 6, tbW, btnH)
+            } else {
+                val btnText = S.coffeeLink
+                val btnW = btnEFm.stringWidth(btnText) + btnPadX * 2
+                val btnX = chartX + chartW - btnW
+                val btnY = y + 6
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0xFEF3C7), Color(0x2D1F00))
+                g2.fillRoundRect(btnX, btnY, btnW, btnH, 6, 6)
+                g2.color = previewThemeColor(settingsPreviewLight, Color(0xD97706), Color(0xF59E0B))
+                g2.drawString(btnText, btnX + btnPadX, btnY + btnPadY + btnEFm.ascent)
+                coffeeBounds = Rectangle(btnX, btnY, btnW, btnH)
+            }
         }
 
         private fun drawRingRow(
