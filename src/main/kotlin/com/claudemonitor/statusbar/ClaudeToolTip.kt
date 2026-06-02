@@ -697,39 +697,91 @@ internal class ClaudePopupContent(
          * Custom-drawn 🥹 emoji: big blue eyes that slowly fill with tears, then a teardrop falls.
          * Driven by [noiseFrame] so it animates at the same 60 fps tick as the rest of the popup.
          */
+        /**
+         * Custom-drawn 🥹 styled to match the top-left logo animation:
+         *  • same amber colour cycling (lrc/lgc/lbc from LogoRenderer formula)
+         *  • same breathe pulse driven by logoAngle
+         *  • 2 orbiting particles with trails (identical maths to LogoRenderer)
+         *  • 6 noise pixels scattered around the face
+         *  • big blue eyes whose water level rises/falls on a sine wave
+         *  • 3 continuously-falling tear drops per eye, staggered in time
+         *  • mouth quivers when tear level is high
+         */
         private fun drawThanksEmoji(g2: Graphics2D, cx: Int, cy: Int, size: Int) {
-            val r          = size / 2f
-            val savedClip  = g2.clip
+            val r           = size / 2f
+            val TWO_PI      = (2 * Math.PI).toFloat()
+            val savedClip   = g2.clip
             val savedStroke = g2.stroke
             val savedPaint  = g2.paint
 
-            // tearFill 0..1 — smooth sine, one full cycle ≈ 4 s
-            val tearFill = (Math.sin(noiseFrame * 0.016) * 0.5 + 0.5).toFloat()
+            // ── Logo colour (same formula as LogoRenderer) ───────────────────
+            val ct  = (Math.sin(logoAngle * 0.45) * 0.5 + 0.5).toFloat()
+            val lrc = (0xE8 + (0xFF - 0xE8) * ct * 0.55f).toInt()
+            val lgc = (0x70 + (0xA8 - 0x70) * ct).toInt()
+            val lbc = (0x4A + (0x60 - 0x4A) * ct).toInt()
 
-            // Face
+            // ── Breathe (same formula as LogoRenderer) ───────────────────────
+            val s       = ClaudeSettings.getInstance()
+            val breathe = (1f - s.logoBreatheAmp) + s.logoBreatheAmp *
+                          Math.sin(logoAngle * s.logoBreatheSpeed.toDouble()).toFloat()
+            val fr      = r * breathe   // breathing face radius
+
+            // ── Noise pixels (logo style) ────────────────────────────────────
+            val noiseRng = java.util.Random(noiseFrame.toLong() / 6)
+            repeat(6) {
+                val dist  = (0.30f + noiseRng.nextFloat() * 0.85f) * r
+                val theta = noiseRng.nextFloat() * TWO_PI
+                val nx    = cx + dist * Math.cos(theta.toDouble()).toFloat()
+                val ny    = cy + dist * Math.sin(theta.toDouble()).toFloat()
+                val alpha = (12 + noiseRng.nextFloat() * 85).toInt()
+                g2.color  = Color(lrc, lgc, lbc, alpha)
+                g2.fillRect(nx.toInt(), ny.toInt(), 1, 1)
+            }
+
+            // ── Orbiting particles with trails (logo style, 2 particles) ─────
+            for (i in 0 until 2) {
+                val basePhase = logoAngle * s.logoOrbitSpeed + i * Math.PI.toFloat()
+                val orbitR    = fr * 1.10f
+                for (t in 4 downTo 0) {
+                    val tp       = basePhase - t * 0.15f
+                    val px       = cx + orbitR * Math.cos(tp.toDouble()).toFloat()
+                    val py       = cy + orbitR * Math.sin(tp.toDouble()).toFloat()
+                    val progress = 1f - t / 4f
+                    val pSize    = (fr * 0.11f * progress).coerceAtLeast(0.5f)
+                    val alpha    = (155 * progress * progress).toInt()
+                    g2.color     = Color(lrc, lgc, lbc, alpha)
+                    val d        = (pSize * 2).toInt().coerceAtLeast(1)
+                    g2.fillOval((px - pSize).toInt(), (py - pSize).toInt(), d, d)
+                }
+            }
+
+            // ── Face ─────────────────────────────────────────────────────────
             g2.paint = RadialGradientPaint(
-                cx - r * 0.15f, cy - r * 0.22f, r,
+                cx - fr * 0.15f, cy - fr * 0.22f, fr,
                 floatArrayOf(0f, 0.78f, 1f),
                 arrayOf(Color(0xFFE566), Color(0xFFB700), Color(0xDD9900))
             )
-            val fd = (r * 2).toInt()
-            g2.fillOval((cx - r).toInt(), (cy - r).toInt(), fd, fd)
-            g2.paint = savedPaint
-            g2.stroke = BasicStroke(r * 0.07f)
-            g2.color  = Color(0xBB7700)
-            g2.drawOval((cx - r).toInt(), (cy - r).toInt(), fd, fd)
+            val fd = (fr * 2).toInt().coerceAtLeast(1)
+            g2.fillOval((cx - fr).toInt(), (cy - fr).toInt(), fd, fd)
+            g2.paint  = savedPaint
+            g2.stroke = BasicStroke(fr * 0.07f)
+            g2.color  = Color(lrc, lgc, lbc)   // outline follows logo colour
+            g2.drawOval((cx - fr).toInt(), (cy - fr).toInt(), fd, fd)
 
-            // Rosy cheeks
-            val ckR = (r * 0.22f).toInt().coerceAtLeast(1)
+            // ── Rosy cheeks ───────────────────────────────────────────────────
+            val ckR = (fr * 0.22f).toInt().coerceAtLeast(1)
             g2.color = Color(255, 115, 115, 55)
-            g2.fillOval((cx - r * 0.74f).toInt() - ckR, (cy + r * 0.06f).toInt(), ckR * 2, ckR * 2)
-            g2.fillOval((cx + r * 0.74f).toInt() - ckR, (cy + r * 0.06f).toInt(), ckR * 2, ckR * 2)
+            g2.fillOval((cx - fr * 0.74f).toInt() - ckR, (cy + fr * 0.06f).toInt(), ckR * 2, ckR * 2)
+            g2.fillOval((cx + fr * 0.74f).toInt() - ckR, (cy + fr * 0.06f).toInt(), ckR * 2, ckR * 2)
 
-            // Eyes — 2× bigger than standard proportion (eyeR = r * 0.40 vs ~0.20 normal)
-            val eyeR = r * 0.40f
-            val eyeLx = cx - r * 0.37f
-            val eyeRx = cx + r * 0.37f
-            val eyeY  = cy - r * 0.08f
+            // ── Eyes (2× bigger: eyeR = r*0.40 vs ~0.20 standard) ────────────
+            val eyeR  = fr * 0.40f
+            val eyeLx = cx - fr * 0.37f
+            val eyeRx = cx + fr * 0.37f
+            val eyeY  = cy - fr * 0.08f
+
+            // tear fill: smooth sine ~4 s cycle
+            val tearFill = (Math.sin(noiseFrame * 0.016) * 0.5 + 0.5).toFloat()
 
             for (ex in listOf(eyeLx, eyeRx)) {
                 val eDiam = (eyeR * 2).toInt().coerceAtLeast(2)
@@ -738,13 +790,13 @@ internal class ClaudePopupContent(
                 g2.color = Color(255, 255, 255)
                 g2.fillOval((ex - eyeR).toInt(), (eyeY - eyeR).toInt(), eDiam, eDiam)
 
-                // Tear fill — clip to eye oval, water level rises from bottom
+                // Tear water level (clipped to eye oval)
                 val eyeClip = java.awt.geom.Ellipse2D.Float(ex - eyeR, eyeY - eyeR, eyeR * 2, eyeR * 2)
                 g2.clip = eyeClip
                 val fillH   = eyeR * 1.65f * tearFill
                 val fillTop = eyeY + eyeR - fillH
                 if (fillH > 0.4f) {
-                    g2.color = Color(72, 148, 255, 158)
+                    g2.color = Color(72, 148, 255, 155)
                     g2.fillRect((ex - eyeR - 1).toInt(), fillTop.toInt(),
                         (eyeR * 2 + 2).toInt(), (fillH + 1).toInt())
                 }
@@ -772,37 +824,41 @@ internal class ClaudePopupContent(
                     (h2 * 2).toInt().coerceAtLeast(1), (h2 * 2).toInt().coerceAtLeast(1))
 
                 // Eye outline
-                g2.stroke = BasicStroke(r * 0.09f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                g2.stroke = BasicStroke(fr * 0.09f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
                 g2.color  = Color(32, 16, 4)
                 g2.drawOval((ex - eyeR).toInt(), (eyeY - eyeR).toInt(), eDiam, eDiam)
             }
 
-            // Teardrop — appears when eyes are almost full, slides down inside the face
-            if (tearFill > 0.80f) {
-                val dropT     = ((tearFill - 0.80f) / 0.20f).coerceIn(0f, 1f)
-                val dropAlpha = (dropT * 200f).toInt()
-                g2.clip = java.awt.geom.Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2)
+            // ── Flowing tears: 3 drops per eye, staggered, clipped to face ───
+            val dropCycle = 72    // frames ≈ 1.2 s per drop
+            val numDrops  = 3
+            val faceClip  = java.awt.geom.Ellipse2D.Float(cx - fr, cy - fr, fr * 2, fr * 2)
+            g2.clip = faceClip
+            for (di in 0 until numDrops) {
+                val fallProgress = ((noiseFrame + di * (dropCycle / numDrops)) % dropCycle).toFloat() / dropCycle
+                val baseAlpha    = (tearFill * 215f * (1f - fallProgress * 0.60f)).toInt().coerceIn(0, 215)
+                if (baseAlpha < 8) continue
+                val dropY = eyeY + eyeR * 0.85f + fallProgress * fr * 0.80f
+                val dR    = eyeR * 0.19f * (1f - fallProgress * 0.30f)
+                val dH    = dR * 1.75f
+                g2.color  = Color(72, 148, 255, baseAlpha)
                 for (ex in listOf(eyeLx, eyeRx)) {
-                    val dropY = eyeY + eyeR + dropT * r * 0.88f
-                    val dW = eyeR * 0.23f
-                    val dH = dW * 1.65f
-                    g2.color = Color(72, 148, 255, dropAlpha)
-                    g2.fillOval((ex - dW).toInt(), (dropY - dH).toInt(),
-                        (dW * 2).toInt().coerceAtLeast(1), (dH * 2).toInt().coerceAtLeast(1))
+                    g2.fillOval((ex - dR).toInt(), (dropY - dH).toInt(),
+                        (dR * 2).toInt().coerceAtLeast(1), (dH * 2).toInt().coerceAtLeast(1))
                 }
-                g2.clip = savedClip
             }
+            g2.clip = savedClip
 
-            // Mouth — slight quiver proportional to tearFill
-            val quiver = (Math.sin(noiseFrame * 0.14) * r * 0.028f * tearFill).toFloat()
-            g2.stroke = BasicStroke(r * 0.12f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            g2.color  = Color(0x773300)
-            val mouthY = cy + r * 0.53f + quiver
+            // ── Mouth — slight quiver when tearFill is high ───────────────────
+            val quiver = (Math.sin(noiseFrame * 0.14) * fr * 0.028f * tearFill).toFloat()
+            g2.stroke  = BasicStroke(fr * 0.12f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+            g2.color   = Color(0x773300)
+            val mouthY = cy + fr * 0.53f + quiver
             val mouth  = java.awt.geom.GeneralPath()
-            mouth.moveTo(cx - r * 0.27f, mouthY)
-            mouth.curveTo(cx - r * 0.09f, mouthY + r * 0.085f,
-                          cx + r * 0.09f, mouthY + r * 0.085f,
-                          cx + r * 0.27f, mouthY)
+            mouth.moveTo(cx - fr * 0.27f, mouthY)
+            mouth.curveTo(cx - fr * 0.09f, mouthY + fr * 0.085f,
+                          cx + fr * 0.09f, mouthY + fr * 0.085f,
+                          cx + fr * 0.27f, mouthY)
             g2.draw(mouth)
 
             g2.stroke = savedStroke

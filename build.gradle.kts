@@ -58,6 +58,16 @@ intellijPlatform {
         name = "Claude Token Monitor"
         version = project.version.toString()
         changeNotes = """
+            <h3>1.0.140</h3>
+            <ul>
+              <li><b>Supporter verification</b> — a new <i>Supporter Verification</i> section in settings
+                  lets you enter your Buy Me a Coffee username and verify your donation with one click.
+                  Verification checks your name against the real supporter list via a Cloudflare Worker.</li>
+              <li><b>Supporter thank-you widget</b> — verified supporters see an animated thank-you badge
+                  in the popup instead of the donate button: a custom-drawn 🥹 face with big blue eyes that
+                  slowly fill with tears and continuously stream teardrops, orbiting particles and noise
+                  pixels that match the logo animation style, plus a wave-animated "THANKS" label.</li>
+            </ul>
             <h3>1.0.139</h3>
             <ul>
               <li><b>Popup ring labels</b> — labels stay consistent when switching <i>Bars as rings</i>:
