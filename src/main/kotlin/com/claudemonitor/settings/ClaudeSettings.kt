@@ -5,6 +5,11 @@ import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
+import com.intellij.credentialStore.CredentialAttributes
+import com.intellij.credentialStore.generateServiceName
+import com.intellij.ide.passwordSafe.PasswordSafe
+import com.intellij.util.xmlb.annotations.OptionTag
+import com.intellij.util.xmlb.annotations.Transient
 import java.awt.Color
 
 enum class StatusTextFormat {
@@ -31,7 +36,10 @@ enum class ChartTimeInterval {
 class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
 
     data class State(
-        var apiKey: String = "",
+        /** In memory only: the key itself lives in the IDE password store (see [ClaudeSettings.apiKey]). */
+        @get:Transient var apiKey: String = "",
+        /** Read-only bridge for versions up to 1.0.141, which kept the key in plain XML under "apiKey". */
+        @get:OptionTag("apiKey") var legacyApiKey: String = "",
         var accountLabel: String = "",
         var refreshIntervalSeconds: Int = 30,
         var language: String = Language.EN.name,
@@ -91,9 +99,14 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
 
     private var myState = State()
 
+    /** The key or OAuth token. Kept in the IDE password store (Keychain on macOS), never in claude-token-monitor.xml. */
     var apiKey: String
         get() = myState.apiKey
-        set(value) { myState.apiKey = value }
+        set(value) {
+            if (value == myState.apiKey) return
+            myState.apiKey = value
+            storeKey(value)
+        }
 
     var accountLabel: String
         get() = myState.accountLabel
@@ -317,14 +330,46 @@ class ClaudeSettings : PersistentStateComponent<ClaudeSettings.State> {
 
     override fun getState(): State = myState
     override fun loadState(state: State) {
+        val previousKey = myState.apiKey
         myState = state
+        when {
+            // a settings snapshot restored by the settings page (Cancel) already carries the key in memory;
+            // put it back in the store if something on the page had changed or cleared it
+            myState.apiKey.isNotEmpty() -> {
+                myState.legacyApiKey = ""
+                if (myState.apiKey != previousKey) storeKey(myState.apiKey)
+            }
+            // first start after 1.0.141: move the plain-text key into the password store
+            myState.legacyApiKey.isNotEmpty() -> {
+                myState.apiKey = myState.legacyApiKey
+                myState.legacyApiKey = ""
+                storeKey(myState.apiKey)
+            }
+            else -> myState.apiKey = readKey()
+        }
         // Migrate legacy single threshold to the new per-window fields
         if (myState.notifyThreshold5h == 0 && myState.notifyThreshold > 0) {
             myState.notifyThreshold5h = myState.notifyThreshold
         }
     }
 
+    override fun noStateLoaded() {
+        myState.apiKey = readKey()
+    }
+
     companion object {
+        private val keyAttributes = CredentialAttributes(generateServiceName("Claude Token Monitor", "apiKey"))
+
+        private fun readKey(): String =
+            runCatching { PasswordSafe.instance.getPassword(keyAttributes) }.getOrNull().orEmpty()
+
+        private fun storeKey(value: String) {
+            runCatching { PasswordSafe.instance.setPassword(keyAttributes, value.ifEmpty { null }) }
+        }
+
+        /** Removes the stored key; used when the plugin is uninstalled. */
+        fun forgetKey() = storeKey("")
+
         fun getInstance(): ClaudeSettings =
             ApplicationManager.getApplication().getService(ClaudeSettings::class.java)
 

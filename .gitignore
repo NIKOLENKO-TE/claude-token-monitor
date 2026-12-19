@@ -21,3 +21,9 @@ build/idea-sandbox/
 *.swp
 *.swo
 
+
+# Local tool state (personal: account ids, local permissions)
+.claude/settings.local.json
+.wrangler/
+cloudflare-worker/.wrangler/
+.intellijPlatform/

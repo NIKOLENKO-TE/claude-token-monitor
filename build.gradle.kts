@@ -58,6 +58,20 @@ intellijPlatform {
         name = "Claude Token Monitor"
         version = project.version.toString()
         changeNotes = """
+            <h3>1.0.142</h3>
+            <ul>
+              <li><b>Key stored securely</b> - the API key or OAuth token now lives in the IDE password store
+                  (Keychain on macOS) instead of plain text in <i>claude-token-monitor.xml</i>; an existing key
+                  moves over automatically on first start.</li>
+              <li><b>Claude CLI sign-in on macOS</b> - <i>Paste from Claude CLI</i> and the automatic token refresh
+                  now also read the token from the macOS Keychain, where the CLI keeps it on a Mac.</li>
+              <li><b>Notifications</b> - no more duplicate warning at IDE start; a network error no longer makes
+                  the same threshold warning appear again.</li>
+              <li><b>Lower CPU use</b> - the status bar widget only animates while a request is running or after
+                  an update, instead of repainting 25 times a second all the time.</li>
+              <li><b>Disable keeps settings</b> - disabling the plugin no longer erases your settings and key;
+                  they are removed only when the plugin is uninstalled.</li>
+            </ul>
             <h3>1.0.141</h3>
             <ul>
               <li><b>New donation page</b> - the <i>Buy me a coffee</i> button and links now open

@@ -1643,15 +1643,15 @@ class ClaudeSettingsConfigurable : Configurable {
     // ─────────────── Actions ───────────────
 
     private fun pasteOAuthToken() {
-        val credFile = File(System.getProperty("user.home"), ".claude/.credentials.json")
-        if (!credFile.exists()) {
+        val json = com.claudemonitor.services.ClaudeCliCredentials.read()
+        if (json == null) {
             JOptionPane.showMessageDialog(
-                panel, S.credNotFoundMsg(credFile.absolutePath), S.credNotFoundTitle, JOptionPane.WARNING_MESSAGE
+                panel, S.credNotFoundMsg(com.claudemonitor.services.ClaudeCliCredentials.locationDescription),
+                S.credNotFoundTitle, JOptionPane.WARNING_MESSAGE
             )
             return
         }
-        val token = Regex(""""accessToken"\s*:\s*"([^"]+)"""")
-            .find(credFile.readText())?.groupValues?.get(1)
+        val token = Regex(""""accessToken"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.get(1)
         if (token.isNullOrBlank()) {
             JOptionPane.showMessageDialog(panel, S.tokenNotFound, S.errorTitle, JOptionPane.ERROR_MESSAGE)
             return

@@ -42,7 +42,7 @@
 | OAuth / Pro | `sk-ant-oat…` | `isUnified`, `unified5h/7dUtilization`, resets |
 | API key | `sk-ant-api03…` | `tokensRemaining`, `requestsRemaining`, `tokensReset` |
 
-Polling: `ClaudeApiService` (daemon thread) → `TokenUsageData` → listeners repaint widget/popup. OAuth 401 refreshes from `~/.claude/.credentials.json`.
+Polling: `ClaudeApiService` (daemon thread) → `TokenUsageData` → listeners repaint widget/popup. OAuth 401 refreshes via `ClaudeCliCredentials` (`~/.claude/.credentials.json`, or on macOS the Keychain item `Claude Code-credentials` read with `/usr/bin/security`).
 
 ### Key files
 
@@ -50,7 +50,8 @@ Polling: `ClaudeApiService` (daemon thread) → `TokenUsageData` → listeners r
 |------|------|
 | `services/ClaudeApiService.kt` | HTTP, history (30 pts), alerts, `notifyListeners()` |
 | `model/TokenUsageData.kt` | `isUnified` gates OAuth vs API UI |
-| `settings/ClaudeSettings.kt` | Persistent `State` |
+| `settings/ClaudeSettings.kt` | Persistent `State`; `apiKey` is `@Transient` in XML and lives in `PasswordSafe` (legacy XML `apiKey` read once via `legacyApiKey` and migrated) |
+| `services/ClaudeCliCredentials.kt` | Claude CLI token: file or macOS Keychain |
 | `settings/ClaudeSettingsConfigurable.kt` | All settings UI + previews |
 | `settings/PreviewSampleData.kt` | Demo/random preview data |
 | `settings/Lang.kt` | `S.*` strings EN/UK/DE |
@@ -125,6 +126,10 @@ Every new UI string: `Lang.kt` → EN + UK + DE.
 | Logo UI | Removed `LogoAnimPreviewPanel` from tuning column |
 | Settings | `isModified` vs `originalState`; Options single row |
 | Popup | Coffee on error; example preview when offline |
+| Key storage | 1.0.142: key in `PasswordSafe`, never in `claude-token-monitor.xml`; Cancel on settings page restores it to the store if changed |
+| Alerts | Startup check marks `notified5h/7d`; poll errors no longer reset the marks |
+| Widget anim | `animTimer` stops when idle; woken by `addFetchStartListener` / update flash |
+| Cleanup | `beforePluginUnload` skips when `PluginManagerCore.isDisabled` (disable ≠ uninstall); uninstall also clears the `PasswordSafe` entry |
 | Donate link | `DONATE_URL` (popup + settings), README, `plugin.xml`: `buymeacoffee.com/viewlan` (old `/nikolenkote` page is gone, 404). Worker URL unchanged |
 
 ---
@@ -136,3 +141,5 @@ Every new UI string: `Lang.kt` → EN + UK + DE.
 - Stretch previews to full settings width.
 - Skip coffee button on popup early-return paths.
 - Add UI text without triple `Lang.kt` translation.
+- Put secrets into `ClaudeSettings.State` fields that serialize to XML; use `PasswordSafe`.
+- Run the status bar `animTimer` permanently.

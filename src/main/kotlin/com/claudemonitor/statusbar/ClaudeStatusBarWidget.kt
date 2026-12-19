@@ -176,6 +176,7 @@ class ClaudeStatusBarWidget(private val project: Project) : CustomStatusBarWidge
     }
 
     private val panel = ClaudeStatusPanel(project).also { synchronized(panels) { panels.add(it) } }
+    private val fetchStartListener: () -> Unit = { SwingUtilities.invokeLater { panel.wakeAnimation() } }
     private val updateListener: () -> Unit = {
         SwingUtilities.invokeLater {
             panel.triggerUpdateFlash()
@@ -189,12 +190,14 @@ class ClaudeStatusBarWidget(private val project: Project) : CustomStatusBarWidge
 
     override fun install(statusBar: StatusBar) {
         ClaudeApiService.getInstance().addListener(updateListener)
+        ClaudeApiService.getInstance().addFetchStartListener(fetchStartListener)
         ClaudeApiService.getInstance().startPolling()
     }
 
     override fun dispose() {
         synchronized(panels) { panels.remove(panel) }
         ClaudeApiService.getInstance().removeListener(updateListener)
+        ClaudeApiService.getInstance().removeFetchStartListener(fetchStartListener)
         panel.stopAnimTimer()
     }
 }
@@ -207,6 +210,7 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
     // Animation state
     private var animPhase = 0f
     @Volatile private var updateFlashProgress = 0f
+    // Runs only while a poll is in flight or the update flash fades; idle, the widget does not repaint at all.
     private val animTimer = Timer(40) {
         if (isDisplayable) {
             val fetching = ClaudeApiService.getInstance().isFetching
@@ -215,13 +219,15 @@ private class ClaudeStatusPanel(private val project: Project) : JPanel() {
                 updateFlashProgress = (updateFlashProgress - 0.04f).coerceAtLeast(0f)
             }
             repaint()
+            if (!fetching && updateFlashProgress == 0f) (it.source as Timer).stop()
         } else {
             (it.source as Timer).stop()
         }
     }.apply { isRepeats = true; start() }
 
     fun stopAnimTimer() { animTimer.stop() }
-    fun triggerUpdateFlash() { updateFlashProgress = 1f }
+    fun wakeAnimation() { if (isDisplayable && !animTimer.isRunning) animTimer.start() }
+    fun triggerUpdateFlash() { updateFlashProgress = 1f; wakeAnimation() }
 
     // Click target for the refresh dot
     private var dotClickRect: Rectangle? = null

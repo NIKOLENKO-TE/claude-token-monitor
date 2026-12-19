@@ -8,7 +8,6 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
-import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -58,6 +57,11 @@ class ClaudeApiService : Disposable {
     fun addListener(listener: () -> Unit) = synchronized(listeners) { listeners.add(listener) }
     fun removeListener(listener: () -> Unit) = synchronized(listeners) { listeners.remove(listener) }
 
+    /** Called (off the EDT) when a poll starts, so idle animations can wake up for it. */
+    private val fetchStartListeners = mutableListOf<() -> Unit>()
+    fun addFetchStartListener(listener: () -> Unit) = synchronized(fetchStartListeners) { fetchStartListeners.add(listener) }
+    fun removeFetchStartListener(listener: () -> Unit) = synchronized(fetchStartListeners) { fetchStartListeners.remove(listener) }
+
     /** Notifies listeners on the EDT (e.g. open popups repainting after settings preview changes). */
     fun notifyListeners() {
         val snapshot = synchronized(listeners) { listeners.toList() }
@@ -78,6 +82,7 @@ class ClaudeApiService : Disposable {
 
     private fun fetch() {
         isFetching = true
+        synchronized(fetchStartListeners) { fetchStartListeners.toList() }.forEach { it() }
         val apiKey = ClaudeSettings.getInstance().apiKey.trim()
         if (apiKey.isBlank()) {
             update(TokenUsageData(error = S.noApiKey))
@@ -222,13 +227,8 @@ class ClaudeApiService : Disposable {
     }
 
     private fun tryRefreshOAuthToken(currentToken: String): String? = try {
-        val credFile = File(System.getProperty("user.home"), ".claude/.credentials.json")
-        if (!credFile.exists()) null
-        else {
-            val token = Regex(""""accessToken"\s*:\s*"([^"]+)"""")
-                .find(credFile.readText())?.groupValues?.get(1)
-            if (token.isNullOrBlank() || token == currentToken) null else token
-        }
+        val token = ClaudeCliCredentials.accessToken()
+        if (token.isNullOrBlank() || token == currentToken) null else token
     } catch (_: Exception) { null }
 
     private fun update(data: TokenUsageData) {
@@ -300,10 +300,9 @@ class ClaudeApiService : Disposable {
     }
 
     private fun checkThresholds(data: TokenUsageData) {
-        if (data.error != null) {
-            notified5h = false; notified7d = false
-            return
-        }
+        // A failed poll says nothing about usage: keep the "already notified" marks,
+        // otherwise every network hiccup would repeat the same warning.
+        if (data.error != null) return
         val s = ClaudeSettings.getInstance()
 
         val thr5h = if (data.isUnified) s.notifyThreshold5h else s.notifyThreshold5h.takeIf { it > 0 } ?: s.notifyThreshold
@@ -343,6 +342,7 @@ class ClaudeApiService : Disposable {
                 else -> -1f
             }
             if (u5h in 0f..1f && u5h >= thr5h / 100f) {
+                notified5h = true  // checkThresholds runs right after this and must not warn twice
                 fireNotification(u5h, "5h", startup = true)
             }
         }
@@ -352,6 +352,7 @@ class ClaudeApiService : Disposable {
             if (thr7d > 0) {
                 val u7d = data.unified7dUtilization.toFloat()
                 if (u7d in 0f..1f && u7d >= thr7d / 100f) {
+                    notified7d = true
                     fireNotification(u7d, "7d", startup = true)
                 }
             }
