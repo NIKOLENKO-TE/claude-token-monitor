@@ -125,7 +125,7 @@ internal class ClaudePopupContent(
             private const val CONTENT_W            = ClaudePopupContent.POPUP_CONTENT_W
             private const val LOGO_D               = 32
             private const val LOGO_GAP             = 8
-            private const val DONATE_URL           = "https://buymeacoffee.com/nikolenkote"
+            private const val DONATE_URL           = "https://buymeacoffee.com/viewlan"
             private const val WINDOW_5H_SEC          = 5L * 3600
             private const val WINDOW_7D_SEC          = 7L * 24 * 3600
             /** Gap between % and countdown inside time-left rings (px). */

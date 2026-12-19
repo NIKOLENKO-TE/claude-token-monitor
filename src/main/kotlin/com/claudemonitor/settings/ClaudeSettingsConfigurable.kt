@@ -363,7 +363,7 @@ class ClaudeSettingsConfigurable : Configurable {
 
     companion object {
         private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
-        private const val DONATE_URL  = "https://buymeacoffee.com/nikolenkote"
+        private const val DONATE_URL  = "https://buymeacoffee.com/viewlan"
         private const val GITHUB_URL  = "https://github.com/NIKOLENKO-TE/claude-token-monitor"
         private const val ACCOUNT_LABEL_COLUMNS = 22
         private const val ACCOUNT_LABEL_MAX_LENGTH = 256
@@ -450,7 +450,7 @@ class ClaudeSettingsConfigurable : Configurable {
 
         donorUsernameField = JTextField(20).apply {
             text = s.donorUsername
-            toolTipText = "Your username on buymeacoffee.com/nikolenkote"
+            toolTipText = "Your username on buymeacoffee.com/viewlan"
             isEnabled = !s.hasDonated
         }
         donorStatusLabel = JLabel(

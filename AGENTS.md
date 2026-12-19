@@ -125,6 +125,7 @@ Every new UI string: `Lang.kt` → EN + UK + DE.
 | Logo UI | Removed `LogoAnimPreviewPanel` from tuning column |
 | Settings | `isModified` vs `originalState`; Options single row |
 | Popup | Coffee on error; example preview when offline |
+| Donate link | `DONATE_URL` (popup + settings), README, `plugin.xml`: `buymeacoffee.com/viewlan` (old `/nikolenkote` page is gone, 404). Worker URL unchanged |
 
 ---
 

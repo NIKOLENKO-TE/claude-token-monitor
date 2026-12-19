@@ -5,14 +5,14 @@
 
 > **JetBrains IDE plugin that shows Claude API rate-limit usage (tokens/requests remaining) in the status bar.**
 > Supports English and Ukrainian languages.
-> [☕ Buy me a coffee](https://buymeacoffee.com/nikolenkote) &nbsp;|&nbsp; [GitHub Project](https://github.com/NIKOLENKO-TE/claude-token-monitor)
+> [☕ Buy me a coffee](https://buymeacoffee.com/viewlan) &nbsp;|&nbsp; [GitHub Project](https://github.com/NIKOLENKO-TE/claude-token-monitor)
 
 ---
 
 ## ☕ Buy me a coffee
 If you find this plugin useful and want to support its development, you can treat me to a coffee! Your support helps me keep the project up to date and add new features.
 
-[Buy me a coffee →](https://buymeacoffee.com/nikolenkote)
+[Buy me a coffee →](https://buymeacoffee.com/viewlan)
 
 ---
 

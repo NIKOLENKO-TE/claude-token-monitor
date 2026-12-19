@@ -10,7 +10,7 @@
         </p>
 
         <p>
-          ☕ <b><a href="https://buymeacoffee.com/nikolenkote">Buy me a coffee</a></b>
+          ☕ <b><a href="https://buymeacoffee.com/viewlan">Buy me a coffee</a></b>
           - if this plugin saves you time, a small tip keeps development going!
         </p>
 
@@ -53,6 +53,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>1.0.141</h3>
+        <ul>
+          <li><b>New donation page</b> - the <i>Buy me a coffee</i> button and links now open
+              <a href="https://buymeacoffee.com/viewlan">buymeacoffee.com/viewlan</a>.
+              The old page address no longer works.</li>
+        </ul>
         <h3>1.0.136</h3>
         <ul>
           <li><b>Example preview when offline</b> — if the API returns an error (expired subscription,

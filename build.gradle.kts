@@ -58,6 +58,12 @@ intellijPlatform {
         name = "Claude Token Monitor"
         version = project.version.toString()
         changeNotes = """
+            <h3>1.0.141</h3>
+            <ul>
+              <li><b>New donation page</b> - the <i>Buy me a coffee</i> button and links now open
+                  <a href="https://buymeacoffee.com/viewlan">buymeacoffee.com/viewlan</a>.
+                  The old page address no longer works.</li>
+            </ul>
             <h3>1.0.140</h3>
             <ul>
               <li><b>Supporter verification</b> — a new <i>Supporter Verification</i> section in settings
