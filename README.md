@@ -1,11 +1,11 @@
 # Claude Token Monitor
 
-![JetBrains Plugin](https://img.shields.io/badge/JetBrains-Plugin-blue?logo=jetbrains)
+[![JetBrains Marketplace](https://img.shields.io/badge/JetBrains-Marketplace-blue?logo=jetbrains)](https://plugins.jetbrains.com/plugin/31764-claude-token-monitor)
 ![MIT License](https://img.shields.io/badge/License-MIT-green.svg)
 
 > **JetBrains IDE plugin that shows Claude API rate-limit usage (tokens/requests remaining) in the status bar.**
 > Supports English and Ukrainian languages.
-> [☕ Buy me a coffee](https://buymeacoffee.com/viewlan) &nbsp;|&nbsp; [GitHub Project](https://github.com/NIKOLENKO-TE/claude-token-monitor)
+> [🧩 JetBrains Marketplace](https://plugins.jetbrains.com/plugin/31764-claude-token-monitor) &nbsp;|&nbsp; [☕ Buy me a coffee](https://buymeacoffee.com/viewlan) &nbsp;|&nbsp; [GitHub Project](https://github.com/NIKOLENKO-TE/claude-token-monitor)
 
 ---
 
@@ -36,6 +36,9 @@ _Left: English UI. Right: Ukrainian language support._
 ---
 
 ## 🚀 Installation
+**From JetBrains Marketplace:** `Settings → Plugins → Marketplace`, search for **Claude Token Monitor**, or open the [plugin page](https://plugins.jetbrains.com/plugin/31764-claude-token-monitor).
+
+**From source:**
 1. **Build**: Run `./gradlew buildPlugin` (or download the latest release ZIP)
 2. **Install**: In your JetBrains IDE, go to `Settings → Plugins → Install Plugin from Disk...` and select the ZIP file from `build/distributions/`
 
